@@ -2,6 +2,44 @@
 
 ## Recommended configurations by intent
 
+### "I want a precise, deterministic search — and don't want to think about concurrent-run overlap" (recommended default)
+
+```bash
+# Pool file with exactly one line: the fingerprint you want to cover
+# e.g. echo '2*3*5*11*13*19' > pools/my_single_seed.txt
+--q-iter
+--seed-pool-file pools/my_single_seed.txt
+--immune-prime 5
+--target 21 --depth 21
+--sieve-max 503
+--bits-min 90 --bits-max 107
+--q-order sequential          # deterministic walk over [Q_min(V), Q_max(V)]
+--cpu-prove --prove-threads <cores - 4>
+--prove-queue-depth 16
+--streams 4
+--min-report-len 10
+--time 0
+```
+
+Throughput on RTX 5090 (single seed, sequential, depth=21): **~160 G(Q,V)/s
+= 160 G Q/s raw** — the one active variant gets the full GPU bandwidth.
+Roughly 10× the per-variant Q-rate of a 10-seed pool and ~38× a 4,248-seed
+broad pool. Use this mode when:
+
+- You want **reproducible coverage** of one chosen fingerprint (the
+  Q-walk is monotone from `Q_min` and the checkpoint persists `Q_cur`)
+- You plan to **launch multiple concurrent campaigns** safely — each
+  campaign on its own single-seed pool has zero shared variants with the
+  others, so there is no overlap risk regardless of `--q-order`
+- You want the v13 / v15 mental model (one CRT shape per run) in v16
+
+For example, to cover the most productive historical fingerprint
+(`2·3·5·11·13·19`, the support of the two largest first-kind CC18s on
+the public tables) deterministically, use a single-line pool file with
+that fingerprint and `--q-order sequential`. Run as many independent
+single-seed campaigns in parallel as you want, each on a different
+fingerprint, without any overlap concerns.
+
 ### "I want to run a CC21-scale long search"
 
 ```bash
@@ -204,6 +242,42 @@ CPU at low utilization (extended sieve filters most survivors).
 
 Build with `-arch=sm_89` in Makefile. Throughput likely 60–80 % of
 RTX 5090, otherwise identical config.
+
+## Running multiple campaigns concurrently
+
+Different pool files can share variants (`D_V` values). For example,
+`known_fingerprints_top10.txt` is a strict subset of
+`known_fingerprints_exp_d.txt`, and several primorial-quotient pool
+generators produce pools that overlap heavily with each other. A given
+chain root has many `D_V` values dividing `p_0 + 1`, so the same chain
+is in principle reachable from any pool that contains *any* of those
+`D_V`'s.
+
+### Default behaviour is safe
+
+With `--q-order random` and the default `--q-seed 0` (which seeds
+from `/dev/urandom` + `CLOCK_MONOTONIC` nsec on every launch), each
+process draws an independent Q-sequence. Two concurrent runs on
+overlapping pools have a vanishingly small probability of landing on
+the same `(Q, V)` needle that produces a chain — for a typical Q-range
+of `~2^70` and ~`10^11` samples per run, expected cross-run collisions
+are around `10^-16` over the whole campaign.
+
+`--dedup-p0` (default ON) collapses *in-run* repeats. Cross-run
+repeats are not collapsed, but under the random + auto-seed default
+they are not produced in any meaningful quantity either.
+
+### When the risk returns
+
+| condition | why | mitigation |
+|---|---|---|
+| Same explicit `--q-seed N` on two runs | identical xorshift state → identical Q's on every shared variant → guaranteed cross-run duplicates | leave `--q-seed` unset, or assign each concurrent run its own value |
+| `--q-order sequential` on overlapping pools | both runs walk Q monotonically from `Q_min(V)` → near-total overlap on shared variants | use disjoint pools, or run sequentially |
+| `--q-band-mode exhaustive` on overlapping pools | exhaustive-classified variants deterministically cover the same A-range in both runs | use disjoint pools, or run sequentially |
+
+In short: random + default `--q-seed` is the multi-campaign-safe path.
+Sequential and exhaustive modes implicitly assume one campaign per pool
+(or non-overlapping pools).
 
 ## Common parameter pitfalls
 

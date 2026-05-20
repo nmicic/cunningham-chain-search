@@ -5467,6 +5467,24 @@ int main(int argc, char **argv) {
                    "(sequential V's=%d  random V's=%d)\n",
                    g_cfg.exhaustive_max_q_bits, n_v_sequential, n_v_random);
         }
+        /* Concurrent-campaign overlap warning: deterministic Q coverage on a
+         * multi-seed pool means another simultaneous run sharing variants will
+         * re-cover the same A-range. n_v_sequential>=2 captures both pure
+         * --q-order sequential with multi-seed pools and --q-band-mode
+         * exhaustive with multiple sequential-classified V's. */
+        if (n_v_sequential >= 2) {
+            fprintf(stderr,
+                "WARNING: deterministic Q coverage active on %d variants (%s).\n"
+                "         If you launch a second concurrent campaign whose pool shares any\n"
+                "         of these variants, both runs will re-cover the same A-range\n"
+                "         (same primes proved twice). For concurrent campaigns use\n"
+                "         --q-order random (default auto-seeds from /dev/urandom), or run\n"
+                "         a single campaign per pool. Single-seed sequential is fine.\n",
+                n_v_sequential,
+                g_cfg.q_band_mode_exhaustive
+                    ? "--q-band-mode exhaustive, sequential half"
+                    : "--q-order sequential");
+        }
         printf("#   dedup-p0  : %s  (collapse repeat-p_0 emits to HIT-DUP)\n",
                g_cfg.dedup_p0 ? "on" : "off");
         for (int s = 0; s < N_STREAMS; s++) {

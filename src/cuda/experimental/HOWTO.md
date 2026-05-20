@@ -137,6 +137,14 @@ A-range; the random V's continue probabilistic sampling. `--dedup-p0`
 (default ON) collapses repeat-`p_0` emits — both random with-replacement
 collisions and same-`p_0` multi-V framings — to compact `HIT-DUP` lines.
 
+> **Note on concurrent runs.** Exhaustive mode (and `--q-order
+> sequential`) is deterministic on its sequential variants. If you
+> launch two concurrent runs whose pools share variants, both will
+> cover the same A-range on those variants. For concurrent campaigns,
+> either use disjoint pools or stay on `--q-order random` (whose
+> default `--q-seed 0` auto-seeds per process). See
+> [`CONFIGURATION.md`](CONFIGURATION.md#running-multiple-campaigns-concurrently).
+
 ## 5. Reading the periodic report
 
 Every 30 seconds the engine prints a line like:

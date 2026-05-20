@@ -54,6 +54,42 @@ variants for per-Q throughput). See
 pitch and [`experimental/DESIGN.md`](experimental/DESIGN.md) for the
 architecture deep-dive vs v15.
 
+## A note on sampling: single seed, multi-seed, 4K seeds
+
+The four engines above sit at different points on a single-vs-multi-seed
+spectrum, and that choice affects both throughput and how multiple
+concurrent campaigns interact:
+
+- **Single seed (v13 / v13b / v15)** — one CRT shape per run; deterministic
+  sequential coverage of one A-range. Best when you want a precise,
+  reproducible sweep with no overlap risk between runs (each campaign is
+  literally a different sieve shape).
+- **Multi-seed, focused (v16 with `known_fingerprints_top10.txt` etc.)** —
+  ~10 high-frequency fingerprints in one run; aggregate throughput is
+  similar but per-variant Q-rate stays high.
+- **Multi-seed, broad (v16 with `known_fingerprints_exp_d.txt`)** —
+  ~4,248 fingerprints from the empirical CC10+ catalog; broadest
+  coverage at the cost of thinner per-variant Q-rate.
+
+**Recommended default for v16: single-seed sequential.** Put one
+fingerprint in your pool file and run `--q-order sequential` — the
+single variant gets the full GPU bandwidth (~160 G(Q,V)/s on RTX 5090,
+measured), the walk is deterministic and resumable, and you can launch
+many parallel campaigns (each on a different fingerprint) with zero
+overlap. This is the v13 / v15 mental model applied to v16.
+
+For **multi-seed broad campaigns**, use `--q-order random` (default,
+`--q-seed 0` auto-seeds from `/dev/urandom`) — independent Q-sequences
+make cross-run duplication probabilistically negligible. Avoid
+`--q-order sequential` or `--q-band-mode exhaustive` on multi-seed
+pools unless you are running a single campaign per pool, or the pools
+are disjoint — those modes are deterministic and *will* re-cover the
+same A-range if two runs share variants. The engine emits a startup
+`WARNING` whenever deterministic Q coverage is active across multiple
+variants. See
+[`experimental/CONFIGURATION.md`](experimental/CONFIGURATION.md#running-multiple-campaigns-concurrently)
+for the detailed table.
+
 ## Build
 
 Each engine ships with a recommended `-arch` line and external deps

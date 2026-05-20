@@ -45,6 +45,8 @@ High-level staged pipeline:
 
 An additional experimental CUDA branch, [`src/cuda/experimental/`](src/cuda/experimental/) (v16), explores a different sampling strategy. Rather than filtering one fixed CRT shape per run (v13 / v15), it iterates Q-values across ~4,200 small-prime fingerprint shapes drawn from the **empirical distribution of real CC10+ chain roots** in [`cunningham-chain-data`](https://github.com/nmicic/cunningham-chain-data). Targets CC20/CC21 scale; the methodology is the contribution. See [`src/cuda/experimental/README.md`](src/cuda/experimental/README.md) and [`DESIGN.md`](src/cuda/experimental/DESIGN.md).
 
+> **Note on single- vs multi-seed runs.** v13 / v13b / v15 are single-seed (one CRT shape per run) and naturally non-overlapping across campaigns. v16 is multi-seed: when launching multiple v16 campaigns at once, use `--q-order random` (the default) so independent Q-sequences avoid re-covering the same primes via shared fingerprints. Deterministic modes (`--q-order sequential`, `--q-band-mode exhaustive`) should be run one campaign at a time or with disjoint pools. See [`src/cuda/README.md`](src/cuda/README.md) and [`src/cuda/experimental/CONFIGURATION.md`](src/cuda/experimental/CONFIGURATION.md#running-multiple-campaigns-concurrently).
+
 See [`docs/SEARCH_PIPELINE.md`](docs/SEARCH_PIPELINE.md) for details.
 
 ## Interactive Visualizations

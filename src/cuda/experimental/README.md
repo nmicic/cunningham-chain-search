@@ -77,6 +77,34 @@ tail -F run/*/hit.log
 | `data/` | Fetch script + README for the CC10+ root snapshot. The CSV itself lives in the [`cunningham-chain-data`](https://github.com/nmicic/cunningham-chain-data) release; only needed if you want to regenerate pools or run `snapshot_replay.py` |
 | `examples/` | One-command tmux launchers for each pool size — read this first |
 
+## Running multiple campaigns at once
+
+Pools can share fingerprints. For example, `known_fingerprints_top10.txt`
+is a subset of `known_fingerprints_exp_d.txt`, and a chain root has many
+variants (`D_V`) framing it — so the same chain is in principle
+reachable from more than one pool.
+
+**Recommended default: single-seed sequential.** Put one fingerprint in
+your pool file and run `--q-order sequential`. The single variant gets
+the full GPU bandwidth (~160 G(Q,V)/s on RTX 5090), the Q-walk is
+deterministic and resumable, and you can launch as many parallel
+campaigns as you want — each on a different fingerprint — with zero
+overlap. The engine emits a `WARNING` at startup if it detects
+deterministic Q coverage across multiple variants, since that combination
+is the only one that can re-cover the same primes across concurrent
+runs.
+
+**Multi-seed broad campaigns** (`--seed-pool-file
+known_fingerprints_exp_d.txt`, `_all.txt`, etc.) are also safe — but
+only under `--q-order random` with the default `--q-seed 0`
+(auto-seeded from `/dev/urandom`). Each run draws an independent
+Q-sequence, so overlap with concurrent runs is probabilistically
+negligible. Avoid `--q-order sequential` or `--q-band-mode exhaustive`
+on multi-seed pools unless you are running a single campaign per pool
+or your pools are disjoint. See
+[`CONFIGURATION.md`](CONFIGURATION.md#running-multiple-campaigns-concurrently)
+for the trap table.
+
 ## Status
 
 **Experimental.** This is research code under active iteration. The
