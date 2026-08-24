@@ -139,9 +139,9 @@
             <span>Dimension D × D</span>
             <select id="gridSize">
                 <option value="2">2×2 (4-7)</option>
-                <option value="4" selected>4×4 (16-31)</option>
+                <option value="4">4×4 (16-31)</option>
                 <option value="8">8×8 (64-127)</option>
-                <option value="16">16×16 (256-511)</option>
+                <option value="16" selected>16×16 (256-511)</option>
                 <option value="32">32×32 (1024-2047)</option>
                 <option value="64">64×64 (4096-8191)</option>
                 <option value="128">128×128 (16k-32k) ⚡slow</option>
@@ -388,7 +388,7 @@ function isChainStart(n) {
 // STATE
 // ════════════════════════════════════════════════════════════
 
-let D = 4;
+let D = 16;
 let colorMode = 'depth';       // classic: depth|chain|prime
 let p1Mode = 'off';            // p+1 overlay: off|factor|grid2|grid3|modp
 let modPrime = 3;              // modulus for modp mode

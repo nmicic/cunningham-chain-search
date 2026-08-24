@@ -1,5 +1,7 @@
 # CC18: Cunningham Chain Search Engine
 
+**[▶ Interactive Visualizations — live demos](https://nmicic.github.io/cunningham-chain-search/visualizations/)** — chain mesh, 2-adic tree, 3D fold, p+1 analysis, chain analyzer, dashboards.
+
 > **Update (March 19, 2026):** A second cumulative dataset release is now available in the separate [cunningham-chain-data](https://github.com/nmicic/cunningham-chain-data) repo as [v2026-03-19-snapshot](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot). It contains 1,551,489 first-kind roots (CC10-CC18), including 2 CC18s. The `data/` and `analysis/` folders in this code repo remain the original published snapshot and are not regenerated for this release. This repo also now includes an experimental CPU variant based on John Armitage’s bit-vector L2 filter plus additional optimizations.
 >
 > **Update (March 14–17, 2026):** Just days after publishing this repository, continued runs found two first-kind CC18s, starting with `106103983461039119546815109` and `214325014495971624590189129`. A later prior-art review showed that first-kind CC18 had already been documented in John Armitage's 2021 Oxford thesis via the smallest known example, so these are not the first known CC18s. They do, however, remain the largest listed first-kind CC18 entries on the current public Cunningham tables. The campaign has now finished because my available GPU compute time ran out.

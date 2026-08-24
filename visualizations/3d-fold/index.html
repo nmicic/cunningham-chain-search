@@ -328,11 +328,11 @@
                     <span>D × D Bottom</span>
                     <select id="baseSize">
                         <option value="2">2×2 (4-7)</option>
-                        <option value="4" selected>4×4 (16-31)</option>
+                        <option value="4">4×4 (16-31)</option>
                         <option value="8">8×8 (64-127)</option>
                         <option value="16">16×16 (256-511)</option>
                         <option value="32">32×32 (1024-2047)</option>
-                        <option value="64">64×64 (4096-8191) ⚡</option>
+                        <option value="64" selected>64×64 (4096-8191) ⚡</option>
                     </select>
                 </div>
             </div>
@@ -376,6 +376,10 @@
                     <button id="sideView">Side</button>
                     <button id="topView">Top</button>
                 </div>
+                <div class="control-row" style="margin-top:8px;margin-bottom:0">
+                    <span>Auto-rotate</span>
+                    <input type="checkbox" id="autoRotate" checked style="width:16px;height:16px;accent-color:#00d4ff">
+                </div>
             </div>
             
             <div class="section">
@@ -398,11 +402,11 @@
                 <div class="section-title">Cunningham Chain Edges</div>
                 <div class="control-row">
                     <span style="color:#ef4444">CC1 edges (2p+1)</span>
-                    <input type="checkbox" id="showCC1Lines" style="width:16px;height:16px;accent-color:#ef4444">
+                    <input type="checkbox" id="showCC1Lines" checked style="width:16px;height:16px;accent-color:#ef4444">
                 </div>
                 <div class="control-row">
                     <span style="color:#3b82f6">CC2 edges (2p−1)</span>
-                    <input type="checkbox" id="showCC2Lines" style="width:16px;height:16px;accent-color:#3b82f6">
+                    <input type="checkbox" id="showCC2Lines" checked style="width:16px;height:16px;accent-color:#3b82f6">
                 </div>
                 <div class="stats-grid" style="margin-top:8px">
                     <div class="stat-box"><div class="stat-value" id="statCC1">—</div><div class="stat-label">CC1 chains</div></div>
@@ -522,10 +526,13 @@
         
         let cc1Chains = [], cc2Chains = [];
         let ccMember = new Map(); // n -> {cc1: chain|null, cc2: chain|null}
-        
+        let nToCell = new Map();  // n -> grid cell (rebuilt per grid, used by edge drawing)
+
         function buildCCCache() {
             cc1Chains = findCCChains(bottomEnd, 1);
             cc2Chains = findCCChains(bottomEnd, 2);
+            nToCell = new Map();
+            gridData.forEach(c => nToCell.set(c.n, c));
             ccMember = new Map();
             cc1Chains.forEach(ch => ch.forEach(p => {
                 if (!ccMember.has(p)) ccMember.set(p, {cc1:null, cc2:null});
@@ -538,13 +545,14 @@
         }
         
         // State
-        let D = 4;  // Base grid dimension (power of 2)
+        let D = 64;  // Base grid dimension (power of 2)
         let colorMode = 'oddCore';
         let cellSize = 45;
         let yStretch = 100;  // 100 = cube-like, >100 = taller, <100 = flatter
         let levelFilter = -1, coreHighlight = 0;
         let selectedNumber = null;
-        let showCC1Lines = false, showCC2Lines = false;
+        let showCC1Lines = true, showCC2Lines = true;
+        let autoRotate = true;
         
         let angleX = 22 * Math.PI / 180, angleY = -32 * Math.PI / 180;
         let zoom = 1;
@@ -717,8 +725,8 @@
                 
                 html += `<div class="level-line ${active ? 'active' : ''}">Y=${y}: ${s}-${e} <span class="count">[${inGrid}/${D*D}]</span> <span class="pos">${label}</span></div>`;
             }
-            
-            ind.innerHTML = html;
+
+            if (ind._lastHtml !== html) { ind.innerHTML = html; ind._lastHtml = html; }
         }
         
         // Colors
@@ -833,9 +841,6 @@
             
             // Draw CC chain connections (separate CC1/CC2)
             if (showCC1Lines || showCC2Lines) {
-                const nToCell = new Map();
-                gridData.forEach(c => nToCell.set(c.n, c));
-                
                 function drawChains(chains, color) {
                     ctx.strokeStyle = color;
                     ctx.lineWidth = D <= 16 ? 1.5 : 1;
@@ -872,7 +877,7 @@
                 const isHovered = hoveredCell && hoveredCell.n === n;
                 
                 const depthFactor = 1 + depth / 500;
-                const size = Math.max(baseCellSize * zoom * depthFactor, 8);
+                const size = Math.max(baseCellSize * zoom * depthFactor, D >= 32 ? 3 : 8);
                 const colors = getColor(cell);
                 
                 ctx.save();
@@ -1104,8 +1109,17 @@
             ).join('');
         }
         
+        // Fit the structure into the viewport (used on load, grid change, reset)
+        function applyFitZoom() {
+            if (!canvas.width || !canvas.height) return;
+            const span = cellSize * (4 / D) * Math.max(D - 1, 1) * 1.6; // projected extent incl. rotation diagonal
+            zoom = Math.max(0.3, Math.min(3, Math.min(canvas.width, canvas.height) * 0.75 / span));
+        }
+
+        function setAutoRotate(on) { autoRotate = on; document.getElementById('autoRotate').checked = on; }
+
         // Event handlers
-        document.getElementById('baseSize').onchange = async function() { D = +this.value; selectedNumber = null; await generateGrid(); updateLegend(); render(); };
+        document.getElementById('baseSize').onchange = async function() { D = +this.value; selectedNumber = null; await generateGrid(); updateLegend(); applyFitZoom(); render(); };
         document.getElementById('colorMode').onchange = function() { colorMode = this.value; updateLegend(); render(); };
         document.getElementById('cellSize').oninput = function() { cellSize = +this.value; render(); };
         document.getElementById('yStretch').oninput = function() { yStretch = +this.value; render(); };
@@ -1113,19 +1127,28 @@
         document.getElementById('coreHighlight').onchange = function() { coreHighlight = +this.value; render(); };
         document.getElementById('showCC1Lines').onchange = function() { showCC1Lines = this.checked; render(); };
         document.getElementById('showCC2Lines').onchange = function() { showCC2Lines = this.checked; render(); };
-        
+        document.getElementById('autoRotate').onchange = function() { autoRotate = this.checked; };
+
         document.getElementById('rotL').onclick = () => { angleY -= Math.PI/8; render(); };
         document.getElementById('rotR').onclick = () => { angleY += Math.PI/8; render(); };
         document.getElementById('tiltU').onclick = () => { angleX = Math.max(-Math.PI/2, angleX - Math.PI/12); render(); };
         document.getElementById('tiltD').onclick = () => { angleX = Math.min(Math.PI/2, angleX + Math.PI/12); render(); };
-        document.getElementById('resetView').onclick = () => { angleX = 22*Math.PI/180; angleY = -32*Math.PI/180; zoom = 1; render(); };
-        document.getElementById('bottomView').onclick = () => { angleX = Math.PI/2; angleY = 0; render(); };
-        document.getElementById('sideView').onclick = () => { angleX = 0; angleY = -Math.PI/2; render(); };
-        document.getElementById('topView').onclick = () => { angleX = -Math.PI/2; angleY = 0; render(); };
-        
+        document.getElementById('resetView').onclick = () => { angleX = 22*Math.PI/180; angleY = -32*Math.PI/180; applyFitZoom(); render(); };
+        document.getElementById('bottomView').onclick = () => { setAutoRotate(false); angleX = Math.PI/2; angleY = 0; render(); };
+        document.getElementById('sideView').onclick = () => { setAutoRotate(false); angleX = 0; angleY = -Math.PI/2; render(); };
+        document.getElementById('topView').onclick = () => { setAutoRotate(false); angleX = -Math.PI/2; angleY = 0; render(); };
+
         // Init
         window.addEventListener('resize', resize);
-        (async () => { await generateGrid(); updateLegend(); resize(); })();
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        (async () => { await generateGrid(); updateLegend(); applyFitZoom(); render(); })();
+
+        // Auto-rotation loop (pauses while dragging or hovering a cell)
+        (function spin() {
+            if (autoRotate && !isDragging && !hoveredCell) { angleY += 0.004; render(); }
+            requestAnimationFrame(spin);
+        })();
     </script>
 </body>
 </html>
