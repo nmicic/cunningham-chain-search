@@ -1,4 +1,4 @@
-\\ Copyright (c) 2026 Nenad Mićić <nenad@micic.be>
+\\ Copyright (c) 2026 Nenad Mićić
 \\ SPDX-License-Identifier: Apache-2.0
 \\
 \\ validate_chains.gp — Validate Cunningham Chain (first kind) files

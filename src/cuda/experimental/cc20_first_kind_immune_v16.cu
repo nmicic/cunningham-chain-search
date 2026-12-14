@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
- * Copyright (c) 2026 Nenad Micic <nenad@micic.be>
+ * Copyright (c) 2026 Nenad Micic
  *
  * cc20_first_kind_immune_v16.cu
  *

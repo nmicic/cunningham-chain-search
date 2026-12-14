@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) 2026 Nenad Mićić <nenad@micic.be>
+# Copyright (c) 2026 Nenad Mićić
 # SPDX-License-Identifier: Apache-2.0
 #
 # CC18 First-Kind Random Bit-Size Search — cc18_filter_cuda_CpC_v13

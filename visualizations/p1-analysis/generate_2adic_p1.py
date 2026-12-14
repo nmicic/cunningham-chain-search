@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Nenad Mićić <nenad@micic.be>
+# Copyright (c) 2026 Nenad Mićić
 # SPDX-License-Identifier: Apache-2.0
 """
 generate_2adic_p1.py — 2-Adic Tree · p+1 Factorisation Analysis

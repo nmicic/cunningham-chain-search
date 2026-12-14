@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Nenad Mićić <nenad@micic.be>
+# Copyright (c) 2026 Nenad Mićić
 # SPDX-License-Identifier: Apache-2.0
 """
 generate_2adic_tree_v5.py — Enhanced 2-Adic Tree (row/column layout)

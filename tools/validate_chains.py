@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Nenad Mićić <nenad@micic.be>
+# Copyright (c) 2026 Nenad Mićić
 # SPDX-License-Identifier: Apache-2.0
 """Validate Cunningham Chain (first kind) files.
 For each CC_N file, checks every hex entry starts a chain of length >= N.

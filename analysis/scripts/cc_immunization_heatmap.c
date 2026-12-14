@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Nenad Mićić <nenad@micic.be>
+ * Copyright (c) 2026 Nenad Mićić
  * SPDX-License-Identifier: Apache-2.0
  *
  * cc_immunization_heatmap.c — Immunization heatmap per CC-length × bitsize
