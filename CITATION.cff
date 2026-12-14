@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Cite this software for the search engines, verifier and visualizations. Cite the separate cunningham-chain-data archive for the roots."
+type: software
+title: "Cunningham chain search (cunningham-chain-search)"
+repository-code: "https://github.com/nmicic/cunningham-chain-search"
+url: "https://github.com/nmicic/cunningham-chain-search/tree/v1.0.0"
+authors:
+  - family-names: "Mićić"
+    given-names: "Nenad"
+    country: "BE"
+    orcid: "https://orcid.org/0009-0005-6816-8621"
+version: "1.0.0"
+license: Apache-2.0
+abstract: >-
+  CPU and CUDA engines search for Cunningham chains of primes.
+  The search combines allowed residues with the Chinese remainder theorem,
+  filters candidates with modular sieves and checks survivors with GMP.
+  The release includes interactive visualizations and a PARI/GP check
+  for the two first-kind chains of length 18 found in March 2026.
+  The separate cunningham-chain-data archive contains the 19 March snapshot.
+keywords:
+  - Cunningham chains
+  - prime numbers
+  - Chinese remainder theorem
+  - primality testing
+  - CUDA

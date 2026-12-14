@@ -1,4 +1,6 @@
-# Campaign Dataset
+# Historical campaign data
+
+The tables here describe the 12 March snapshot used in the original analysis. For the 1,551,489 distinct first-kind roots, including both CC18s, use the [19 March dataset](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot). The historical tables have not been recomputed.
 
 ## What's Included
 
@@ -6,7 +8,7 @@
 
 | File | Description |
 |------|-------------|
-| `sample/cc10plus_roots_sample_1000.txt` | First 1000 roots from the full dataset (for testing scripts) |
+| `sample/cc10plus_roots_sample_1000.txt` | First 1,000 historical rows, including their original digit fields |
 | `gap_closest.csv` | 500 tightest root pairs with hex values |
 | `gap_comprehensive.csv` | Per-(CC, bits) gap statistics |
 | `gap_heatmap.csv` | Gap distribution bucketed by 2^X |
@@ -18,17 +20,11 @@
 
 ### Via GitHub Releases
 
-The full raw snapshot (`cc10plus_roots_snapshot_2026-03-12.txt.gz`, ~30 MB uncompressed) is available as a GitHub Release asset. It contains 1,773,994 recorded roots in the format:
+The [12 March release](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-12-snapshot) includes the raw file `cc10plus_roots_snapshot_2026-03-12.txt.gz` and a matching CSV. Both contain **929,574 rows**. The previously quoted figure of 1,773,994 does not describe this downloadable file.
 
-```
-CC10 0xHEXVALUE DIGITS
-CC11 0xHEXVALUE DIGITS
-...
-```
+There are 929,573 distinct numeric roots. The original decimal digit counts are too small. Recompute the count from the hexadecimal root. The file mixes first-kind and second-kind chains, so the counts below describe the published rows by length. See the [comparison of the two snapshots](https://github.com/nmicic/cunningham-chain-data/blob/v2026-03-19-archive.1/SNAPSHOTS.md) for the checks.
 
-The published CC10+ analysis subset derived from that snapshot contains 929,574 roots.
-
-**CC10+ subset summary:**
+**12 March rows by reported length**
 
 | CC level | Count |
 |----------|------:|

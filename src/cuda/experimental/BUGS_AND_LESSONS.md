@@ -35,8 +35,8 @@ top entry changed from `2*3*5*7*11*13*19` (freq 74,063) to
 `2*3*5*11*13*19` (freq 271,525, the new #1).
 
 **Validation.** Built `tools/snapshot_replay.py` to confirm. Coverage
-went from 24.16 % to 96.78 % of historical CC10+ chains. Both known
-world-record CC18s became structurally reachable.
+went from 24.16 % to 96.78 % of historical CC10+ chains. Both CC18s
+from the March 2026 campaign became structurally reachable.
 
 **Lesson.** When building a search pool from historical data, **verify
 coverage against the data**. The corpus is the source of truth, not

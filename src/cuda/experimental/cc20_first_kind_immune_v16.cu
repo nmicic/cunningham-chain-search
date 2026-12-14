@@ -917,7 +917,7 @@ static int parse_v_spec_mpz(const char *spec, mpz_t out) {
  *            check ((root-1)/2 not prime), chain-follow length assert.
  *   Suite 2: q-iter Q*D_V=p_0+1 round-trip vectors. Exercises the per-V
  *            decomposition the 7-immune-only-pool structural bug touched.
- *            Includes the 2 known CC18 world-record chains.
+ *            Includes both CC18 roots from the March 2026 campaign.
  *
  * CPU/GMP only. Returns 0 on full pass, 2 on any failure (main returns 2
  * cleanly — no mid-init exit). cfg is read for optional pool-presence check.

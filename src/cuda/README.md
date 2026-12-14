@@ -8,15 +8,9 @@ hot kernel is structured.
 ## The variants
 
 ### `cc18_filter_cuda_CpC_v13.cu` — campaign engine, first-kind
-Production code for the 2026 first-kind campaign. Produced the
-**1,551,489 CC10+ roots** published as the
-[`v2026-03-19-snapshot`](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot)
-in the [`cunningham-chain-data`](https://github.com/nmicic/cunningham-chain-data)
-repo, including the **two CC18s that are currently the largest
-first-kind entries listed on the public
-[Cunningham chain tables](https://www.pzktupel.de/CC/cc.php)**
-(88-bit root `214325014495971624590189129`, 16 Mar 2026, and
-87-bit root `106103983461039119546815109`, 14 Mar 2026).
+Reference engine for the first-kind search. The [19 March dataset](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot)
+contains 1,551,489 distinct roots, including the [two CC18s](../../README.md#verify-both-cc18s).
+The aggregate CSV does not identify which kernel found each root.
 Three-stage modular-depth filter:
 CRT base residues mod {5,7,11,13,17,19} → packed kmod sieves for
 inner primes → wheel-lattice candidate enumeration. Steady ~57–65 G

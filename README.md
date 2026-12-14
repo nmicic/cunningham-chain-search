@@ -1,26 +1,43 @@
-# CC18: Cunningham Chain Search Engine
+# Cunningham chain search
 
-**[▶ Interactive Visualizations — live demos](https://nmicic.github.io/cunningham-chain-search/visualizations/)** — chain mesh, 2-adic tree, 3D fold, p+1 analysis, chain analyzer, dashboards.
+In March 2026 I found two first-kind Cunningham chains of length 18 (CC18). Each chain starts at a prime `p`. Double the prime and add one to get the next term. All 18 terms are prime, and the chain cannot extend in either direction.
 
-> **Update (March 19, 2026):** A second cumulative dataset release is now available in the separate [cunningham-chain-data](https://github.com/nmicic/cunningham-chain-data) repo as [v2026-03-19-snapshot](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot). It contains 1,551,489 first-kind roots (CC10-CC18), including 2 CC18s. The `data/` and `analysis/` folders in this code repo remain the original published snapshot and are not regenerated for this release. This repo also now includes an experimental CPU variant based on John Armitage’s bit-vector L2 filter plus additional optimizations.
->
-> **Update (March 14–17, 2026):** Just days after publishing this repository, continued runs found two first-kind CC18s, starting with `106103983461039119546815109` and `214325014495971624590189129`. A later prior-art review showed that first-kind CC18 had already been documented in John Armitage's 2021 Oxford thesis via the smallest known example, so these are not the first known CC18s. They do, however, remain the largest listed first-kind CC18 entries on the current public Cunningham tables. The campaign has now finished because my available GPU compute time ran out.
->
-> The text below is the original public release README from March 11, kept largely intact as the baseline snapshot. The March 11 dataset and release counts are unchanged here and do not include the later CC18 findings.
+| Discovery | Starting prime | Hexadecimal |
+|---|---:|---|
+| 14 March 2026 | `106103983461039119546815109` | `0x57C4647809417BF1819285` |
+| 16 March 2026 | `214325014495971624590189129` | `0xB149165114F43BF4F72249` |
 
-A visualization-driven project that grew into a high-throughput GPU/CPU pipeline for searching long Cunningham chains (first-kind). More about HPC optimization and AI-assisted iteration than the math itself.
+On 14 December 2026 the [record table](https://www.pzktupel.de/CC/cc.php) listed the 16 March root as the **largest starting prime for a first-kind CC18**. The [CC18 history](https://www.pzktupel.de/CC/HCC18.php) credits both March discoveries to Nenad Mićić and an earlier first-kind CC18 to John Armitage in 2021. Longer chains exist.
 
-## Results
+[Explore the visualizations](https://nmicic.github.io/cunningham-chain-search/visualizations/) · [Get the 19 March snapshot](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot) · [Cite the software and data](citation.md)
 
-As of March 2026, this project has contributed:
-- New CC16 and CC17 entries to the public [Cunningham chain tables](https://www.pzktupel.de/CC/cc.php)
-- The current largest listed first-kind CC16 and CC17 entries on the public tables
+## Verify both CC18s
 
-The campaign ultimately did reach its CC18 target, but not the more ambitious CC19 goal. It remained compute-limited.
+Run this from the repository root with Python 3.8+ and PARI/GP (`gp` on your path, tested with 2.17.3). No GPU or new search is needed.
 
-For future searches, this code is more efficient at higher target/depth settings (for example CC19-oriented runs) than in the CC18-oriented configuration used here, because stricter filtering reduces survivor pressure on the downstream confirmation path.
+```sh
+file=cc10plus_roots_snapshot_2026-03-19.csv.gz
+mkdir -p .release_assets
+curl -fL -o ".release_assets/$file" "https://github.com/nmicic/cunningham-chain-data/releases/download/v2026-03-19-snapshot/$file"
+python3 tools/verify_cc18.py ".release_assets/$file"
+```
 
-The campaign dataset lives in a separate repo: [cunningham-chain-data](https://github.com/nmicic/cunningham-chain-data). Summary statistics and analysis CSVs are in [`data/`](data/) here; the full raw dataset (~30 MB, 929K CC10+ roots including 44 CC16 and a CC17) is available as a [release download](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-12-snapshot).
+If you already have the data archive, pass the path to its `data/cc10plus_roots_snapshot_2026-03-19.csv.gz` instead. Keep the original compressed bytes.
+
+[The verifier](tools/verify_cc18.py) checks the gzip's SHA-256, reads both CC18 rows and runs PARI/GP `isprime` on each term. It also checks that `(p − 1) / 2` before the starting prime and `2q + 1` after the last prime `q` are composite. A successful run ends with `Verified both CC18s. 36 primes and 4 composite boundaries.`
+
+The command exits with status 0 only if both chains pass. The proof covers these two CC18s. The [dataset checks](https://github.com/nmicic/cunningham-chain-data/blob/v2026-03-19-archive.1/SNAPSHOTS.md) also cover the CSV structure and all 1,551,489 lengths using GMP probable-prime tests. The older [GP batch checker](tools/validate_chains.gp) uses `ispseudoprime` for probable-prime testing.
+
+## Which archive to cite
+
+- **Search software v1.0.0** covers the CPU and CUDA engines, analysis tools, visualizations and CC18 verifier. See [citation details and BibTeX](citation.md).
+- **[19 March 2026 dataset](https://github.com/nmicic/cunningham-chain-data)** contains 1,551,489 distinct first-kind roots from CC10 to CC18. The archive `v2026-03-19-archive.1` preserves the [original March gzip](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot) byte for byte. Cite the dataset for the roots and both works for an analysis that uses the software.
+
+## Campaign history
+
+The [11 March software baseline](https://github.com/nmicic/cunningham-chain-search/blob/0a24e8b60b82cba7806e91d7423144b867db44a6/README.md) predates both CC18s. The [local data](data/) and [analysis](analysis/) refer to the [12 March snapshot](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-12-snapshot). Its [manifest](data/dataset_manifest.json) counts 929,574 CC10+ rows including 44 labeled CC16 and one labeled CC17. This historical snapshot mixes first-kind and second-kind chains and includes a duplicate. The 19 March aggregate covers first-kind roots only.
+
+The public histories list my [CC16 on 3 March](https://www.pzktupel.de/CC/HCC16.php) and [CC17 on 5 March](https://www.pzktupel.de/CC/HCC17.php). Both tables now list larger starting primes. My search ended when the available GPU time ran out, after reaching CC18 and before finding a CC19.
 
 ## Quick Links
 
@@ -28,26 +45,27 @@ The campaign dataset lives in a separate repo: [cunningham-chain-data](https://g
 |------|-------|
 | GPU filter engine (CUDA) | [`src/cuda/`](src/cuda/) |
 | CPU search engine (GMP) | [`src/cpu/`](src/cpu/) |
-| GP/PARI library + MCP server | [`gp/`](gp/) |
+| PARI/GP library and MCP server | [`gp/`](gp/) |
 | Interactive visualizations | [`visualizations/`](visualizations/) |
 | Analysis notes | [`analysis/notes/`](analysis/notes/) |
 | Analysis scripts | [`analysis/scripts/`](analysis/scripts/) |
 | Campaign dataset | [cunningham-chain-data](https://github.com/nmicic/cunningham-chain-data) (separate repo) |
-| Analysis CSVs | [`data/`](data/) |
+| March baseline analyses | [`data/`](data/) |
 | Failed experiments (17 approaches) | [`experiments/failed/`](experiments/failed/) |
 | Repo map | [`docs/REPO_MAP.md`](docs/REPO_MAP.md) |
 | Search pipeline overview | [`docs/SEARCH_PIPELINE.md`](docs/SEARCH_PIPELINE.md) |
 
 ## Search Pipeline
 
-High-level staged pipeline:
-1. **Search lattice**: enumerate CRT-surviving bases and wheel positions on the published first-kind lattice.
-2. **GPU filter** (CUDA): three-stage modular depth filtering at 57-65 billion candidates/sec (public v13 baseline on RTX 4090 / RTX 5090). Rejects 99.9988% of candidates. Experimental CUDA branch [`src/cuda/cc18_filter_cuda_CpC_v15.cu`](src/cuda/cc18_filter_cuda_CpC_v15.cu) has reached roughly 96-98B candidates/sec on RTX 5090 in some CC19-style runs, but it still needs more validation before replacing the public baseline.
-3. **CPU confirmation** (GMP): probable-prime testing, true-root recovery for non-roots, and full chain-length confirmation on the 0.0012% that survive. An experimental CPU variant (bit-vector L2 filter, v34) is being prepared for release alongside the legacy `cc_gmp_v33_03.c` baseline.
+1. **Generate candidates.** For each small prime, find which remainders would make a chain term divisible by that prime. Combine the allowed remainders with the Chinese remainder theorem (CRT) and a wheel sieve.
+2. **Filter on the GPU.** The [v13 CUDA baseline](src/cuda/cc18_filter_cuda_CpC_v13.cu) tests candidates against more small primes in three stages. [v13b](src/cuda/cc18_filter_cuda_CpC_v13b.cu) covers the second kind (`2p − 1`). [v15](src/cuda/cc18_filter_cuda_CpC_v15.cu) explores faster filtering.
+3. **Check survivors on the CPU.** The CPU uses GMP probable-prime tests and follows chains backward to their starting primes and forward to measure their lengths. The [standalone CPU engines](src/cpu/) include the v33 baseline and an experimental v34 based on John Armitage’s bit-vector filter.
 
-An additional experimental CUDA branch, [`src/cuda/experimental/`](src/cuda/experimental/) (v16), explores a different sampling strategy. Rather than filtering one fixed CRT shape per run (v13 / v15), it iterates Q-values across ~4,200 small-prime fingerprint shapes drawn from the **empirical distribution of real CC10+ chain roots** in [`cunningham-chain-data`](https://github.com/nmicic/cunningham-chain-data). Targets CC20/CC21 scale; the methodology is the contribution. See [`src/cuda/experimental/README.md`](src/cuda/experimental/README.md) and [`DESIGN.md`](src/cuda/experimental/DESIGN.md).
+The [experimental v16 engine](src/cuda/experimental/) samples across thousands of small-prime factor patterns observed in the March dataset. The [design notes](src/cuda/experimental/DESIGN.md) explain how this changes the search for CC20 and CC21.
 
-> **Note on single- vs multi-seed runs.** v13 / v13b / v15 are single-seed (one CRT shape per run) and naturally non-overlapping across campaigns. v16 is multi-seed: when launching multiple v16 campaigns at once, use `--q-order random` (the default) so independent Q-sequences avoid re-covering the same primes via shared fingerprints. Deterministic modes (`--q-order sequential`, `--q-band-mode exhaustive`) should be run one campaign at a time or with disjoint pools. See [`src/cuda/README.md`](src/cuda/README.md) and [`src/cuda/experimental/CONFIGURATION.md`](src/cuda/experimental/CONFIGURATION.md#running-multiple-campaigns-concurrently).
+> **Concurrent searches.** Partition the search space to avoid duplicate work. For v16 runs with overlapping pools, `--q-order random` reduces the risk of repeating the same search. Run deterministic modes one campaign at a time or with disjoint pools. See the [configuration guide](src/cuda/experimental/CONFIGURATION.md#running-multiple-campaigns-concurrently).
+
+I later reused the CRT calculation in [integer-only language model inference](https://doi.org/10.5281/zenodo.25172497). In the prime search it combines allowed remainders into possible starting values. In TinyLlama it reconstructs an exact integer dot product from small modular products.
 
 See [`docs/SEARCH_PIPELINE.md`](docs/SEARCH_PIPELINE.md) for details.
 
@@ -78,7 +96,7 @@ gcc -O3 -march=native -flto src/cpu/cc_gmp_v33_03.c -o cc_search -lgmp -lpthread
 ./cc_search --test
 ```
 
-## GP/PARI Library
+## PARI/GP Library
 
 ```bash
 gp -q
@@ -91,7 +109,7 @@ See [`gp/HOWTO_cc_lib_v10.md`](gp/HOWTO_cc_lib_v10.md) for usage.
 
 ## Project Stack
 
-- **Search:** CUDA filtering, GMP proving, prefix sharding, checkpointing
+- **Search:** CUDA filtering, GMP probable-prime tests, prefix sharding, checkpointing
 - **Visualization:** standalone HTML/JS tools
 - **Analysis:** Python + HTML for autopsy and fingerprinting
 - **AI-assisted:** LLMs used for coding iteration; math direction and search decisions are human-driven
@@ -106,8 +124,8 @@ See [`gp/HOWTO_cc_lib_v10.md`](gp/HOWTO_cc_lib_v10.md) for usage.
 
 ## Author
 
-Nenad Micic, Belgium — [LinkedIn](https://be.linkedin.com/in/nenadmicic)
+Nenad Mićić, Belgium · [ORCID](https://orcid.org/0009-0005-6816-8621) · [LinkedIn](https://be.linkedin.com/in/nenadmicic) · [Citation metadata](CITATION.cff)
 
 ## License
 
-See [LICENSE](LICENSE).
+Copyright (c) 2026 Nenad Mićić · [Apache-2.0](LICENSE)

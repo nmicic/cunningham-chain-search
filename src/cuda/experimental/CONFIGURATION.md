@@ -33,12 +33,10 @@ broad pool. Use this mode when:
   others, so there is no overlap risk regardless of `--q-order`
 - You want the v13 / v15 mental model (one CRT shape per run) in v16
 
-For example, to cover the most productive historical fingerprint
-(`2·3·5·11·13·19`, the support of the two largest first-kind CC18s on
-the public tables) deterministically, use a single-line pool file with
-that fingerprint and `--q-order sequential`. Run as many independent
-single-seed campaigns in parallel as you want, each on a different
-fingerprint, without any overlap concerns.
+For a deterministic search with the 14 March CC18 fingerprint, use
+`2*3*5*11*13*19` in a single-line pool file with `--q-order sequential`.
+The 16 March CC18 uses a different fingerprint, `2*3*5*11^2*13*17*19*37`.
+Both are in the [4,248-entry pool](pools/known_fingerprints_exp_d.txt).
 
 ### "I want to run a CC21-scale long search"
 
@@ -94,12 +92,9 @@ emits from multi-V framings collapse to `HIT-DUP` lines.
 # ...rest same as the long-run search preset
 ```
 
-Same aggregate throughput; **per-variant Q-rate is 400× higher** —
-each top fingerprint receives nearly v15-level GPU bandwidth. Trades
-coverage for focus. World-record CC18 #1's fingerprint
-(`2·3·5·11·13·19`) is the top entry, so this configuration is well-
-suited if you believe the next CC20 will share that small-prime
-signature.
+This pool concentrates the search on the ten most frequent fingerprints.
+The 14 March CC18 fingerprint (`2*3*5*11*13*19`) ranks first. The
+16 March fingerprint falls outside this [top ten](pools/known_fingerprints_top10.txt).
 
 ### "I want fast hit-flow for validation/debugging"
 

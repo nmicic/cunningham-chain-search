@@ -31,7 +31,7 @@ make -j
 The engine has a startup self-test that runs by default. It asserts the
 chain-follow machinery is correct against 11 known Cunningham chains
 (CC5..CC14, CC17 Wroblewski 2008) and 5 q-iter round-trip vectors
-including both known CC18 world records. Run with a minimal config:
+including both CC18 roots from the March 2026 campaign. Run with a minimal config:
 
 ```bash
 ./bin/cc20_first_kind_immune_v16 \

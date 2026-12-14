@@ -1,10 +1,10 @@
 {
   "dataset": "cc10plus_roots_snapshot_2026-03-12",
   "snapshot_date": "2026-03-12",
-  "description": "Raw snapshot from the NEW4 campaign, with a published CC10+ analysis subset",
-  "format": "CC<level> 0x<hex_root> <decimal_digits>",
-  "total_roots": 1773994,
-  "cc10plus_roots": 929574,
+  "description": "Historical 12 March 2026 campaign rows used for CC10+ analysis",
+  "format": "CC<level> 0x<hex_root> <reported_digits>",
+  "total_roots": 929573,
+  "cc10plus_roots": 929573,
   "bit_range": "59-153",
   "primary_band": "89-91",
   "counts": {
@@ -20,5 +20,8 @@
   "sieve_target": 18,
   "grid_modulus": 40755,
   "release_asset": "cc10plus_roots_snapshot_2026-03-12.txt.gz",
-  "notes": "The raw release asset contains 1,773,994 recorded roots. The published analysis in this repo is based on the 929,574-root CC10+ subset."
+  "notes": "The raw file and CSV each contain 929,574 rows, including one repeated numeric root. The legacy digit fields undercount the decimal lengths. The file includes both chain kinds. Use the 19 March snapshot in cunningham-chain-data for first-kind data including CC18.",
+  "total_rows": 929574,
+  "count_unit": "published rows by reported chain length",
+  "sha256": "3eb4133778d580c01737e5e2476a3945463cf976449a10a3152714f803687ca6"
 }

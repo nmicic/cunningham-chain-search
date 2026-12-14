@@ -218,14 +218,14 @@ asserts the engine's chain-follow machinery against literature:
 1. **Classic vectors** (CC5..CC14, CC17 Wroblewski 2008) — root primality,
    chain-root check, forward chain length.
 2. **Q-iteration round-trip vectors** — five known CC17/CC18 roots,
-   including both world-record CC18s, with their (Q, D_V) decomposition.
-   Asserts `Q · D_V − 1 = p_0`, that `p_0` is prime, the chain extends
-   to the declared length, and the `D_V` shape is present in the loaded
-   pool.
+   including both March 2026 CC18s, with their (Q, D_V) decomposition.
+   Checks `Q · D_V − 1 = p_0` and the declared chain length with GMP
+   probable-prime tests. It reports whether the loaded pool contains
+   `D_V`. A missing fingerprint does not cause the self-test to fail.
 
-If any vector fails the engine returns 2 from `main()` *before* any GPU
-init or pool dispatch. This catches the class of structural bug
-exemplified by the May 2026 pool 7-pin incident.
+If a vector fails, the engine returns 2 from `main()` before GPU
+initialization. For a primality proof of the two CC18s, use the
+[separate PARI/GP check](../../../README.md#verify-both-cc18s).
 
 Run with `--no-test` to skip (saves ~30 s on hot-restart loops).
 
