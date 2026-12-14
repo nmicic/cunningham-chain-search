@@ -1,5 +1,7 @@
 # Cunningham chain search
 
+[Software DOI (v1.0.0)](https://doi.org/10.5281/zenodo.25173020) · [Dataset DOI (v2026-03-19-archive.1)](https://doi.org/10.5281/zenodo.25172957)
+
 In March 2026 I found two first-kind Cunningham chains of length 18 (CC18). Each chain starts at a prime `p`. Double the prime and add one to get the next term. All 18 terms are prime, and the chain cannot extend in either direction.
 
 | Discovery | Starting prime | Hexadecimal |

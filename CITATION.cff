@@ -10,6 +10,8 @@ authors:
     country: "BE"
     orcid: "https://orcid.org/0009-0005-6816-8621"
 version: "1.0.0"
+doi: "10.5281/zenodo.25173020"
+date-released: "2026-12-14"
 license: Apache-2.0
 abstract: >-
   CPU and CUDA engines search for Cunningham chains of primes.
