@@ -18,6 +18,30 @@
  *               └─ v34_bit-vector_07.c: + OPT-C  (packed L1-resident line-sieve kill table)
  *                 └─ v34_bit-vector_10.c: + immediate file persistence, v15.cu signal handling
  *
+ * CHANGELOG (fixes, December 2026)
+ * ---------
+ *   [FIX] Checkpoint: saves the first tile not yet searched of the lowest batch in flight
+ *         (low-water mark), not the next unclaimed tile, and the final checkpoint is written
+ *         after the workers have stopped. Before, a resume after Ctrl+C, a kill or a crash
+ *         skipped the unsearched part of up to one 500-tile batch per thread. A third line
+ *         records target, line depth, bits and prefix (older builds ignore it); resuming with
+ *         other values, or from a tile outside the --bits/--prefix range, stops with FATAL.
+ *   [FIX] --target 6 or lower gives more than 16384 CRT base classes. The run stopped with
+ *         a misleading "No valid CRT bases found"; it now names the class limit as the cause.
+ *   [NEW] The line sieve also covers chain position 0 (the root), so the batched trial
+ *         division of the root is skipped: about 32% fewer line-sieve survivors, same chains.
+ *   [NEW] Bit-vector kill tables stored with the block index innermost. With the change
+ *         above, 16 threads, same range: 89 bits, target 18: 18.1 s -> 14.2 s (about 28%
+ *         faster); 153 bits, target 15, line depth 14: 14.4 s -> 7.8 s (1.8x). The number
+ *         of primality tests and the chains found are unchanged.
+ *   [NEW] --deep-sieve N (off by default): line-sieve survivors are also sieved with primes
+ *         865..N at the same chain positions, so far fewer reach the primality tests
+ *         (153 bits, target 15, N = 3000: 372684 -> 36427 tests, 7.8 s -> 6.7 s). Every root
+ *         in the searched range whose chain has more than line-depth terms is still found.
+ *         Shorter chains, and chains whose root lies below the range and that were found
+ *         through a later term, can be lost, as with the line sieve itself.
+ *   Build with -DLEGACY_SIEVE for the previous line sieve and table layout.
+ *
  * CREDITS
  * -------
  * Nenad Mićić — original cc_gmp_v33_03.c and all infrastructure:
@@ -292,6 +316,41 @@ static BitvecBucket *g_bitvec_buckets = NULL;
 /* sieve length captured at init time for kill-vector computation */
 static int g_bitvec_sieve_len = 18;
 
+/* ===== sieve switches =====
+ * P0_KILL: the line sieve also covers chain position 0 (the root itself).
+ * TRANSPOSE: bit-vector kill tables stored with the block index innermost.
+ * Both are built by default; -DLEGACY_SIEVE builds the earlier line sieve (positions 1..depth
+ * plus the batched trial division of the root) and table layout, for comparisons.
+ * The deep sieve (--deep-sieve N) is always built and off unless N is given. */
+#ifndef LEGACY_SIEVE
+#define P0_KILL
+#define TRANSPOSE
+#endif
+#define DEEP
+#ifdef P0_KILL
+#define LS_POS0 0
+#else
+#define LS_POS0 1
+#endif
+#ifdef TRANSPOSE
+#define L2K_IDX(nb, blk, pi, j)  ((((size_t)(pi)) * BITVEC_L2_STRIDE  + (j)) * (size_t)(nb) + (blk))
+#define EXK_IDX(nb, blk, pi, j)  ((((size_t)(pi)) * BITVEC_EXT_STRIDE + (j)) * (size_t)(nb) + (blk))
+#else
+#define L2K_IDX(nb, blk, pi, j)  ((((size_t)(blk)) * FILTER_PRIMES_COUNT     + (pi)) * BITVEC_L2_STRIDE  + (j))
+#define EXK_IDX(nb, blk, pi, j)  ((((size_t)(blk)) * EXT_FILTER_PRIMES_COUNT + (pi)) * BITVEC_EXT_STRIDE + (j))
+#endif
+#ifdef DEEP
+#define DEEP_MAX_PRIMES 20000
+typedef struct { u64 prod; int start, count; } DeepBatch;
+static u32   g_deep_q[DEEP_MAX_PRIMES];
+static u64  *g_deep_mask[DEEP_MAX_PRIMES];   /* NULL: use the power-of-two test */
+static DeepBatch g_deep_batches[DEEP_MAX_PRIMES];
+static int   g_deep_count = 0, g_deep_nbatches = 0, g_deep_D = 0;
+static u64   g_deep_passed = 0, g_deep_rejected = 0, g_deep_tests = 0;
+static u32   g_deep_bound = 0;              /* --deep-sieve N, 0 = off */
+#define DEEP_MAX_BOUND 100000u             /* 9592 primes, masks below 60 MB at any depth */
+#endif
+
 /* Compute Barrett reciprocal for divisor q.
  * For any n < q*q (guaranteed when q ≤ 863, n < 863*20677+863 < 2^24):
  *   quotient = (u32)(((u64)n * magic) >> (32 + shift))
@@ -446,6 +505,14 @@ pthread_mutex_t g_seq_lock = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t g_print_lock = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t g_log_file_lock = PTHREAD_MUTEX_INITIALIZER;
 mpz_t g_current_tile;
+/* Checkpoint low-water mark (sequential mode). g_active[t] is set while worker t owns the batch
+ * whose first tile not yet searched is g_active_start[t]. The checkpoint saves the lowest such
+ * tile, or g_current_tile when no batch is in flight, so a resume never skips a batch that was
+ * claimed but not finished. Guarded by g_seq_lock. */
+static mpz_t *g_active_start = NULL;
+static int   *g_active = NULL;
+static int    g_active_n = 0;
+static char   g_checkpoint_meta[400] = "";   /* "# target=.. line=.. bits=.. prefix=.." */
 int g_search_complete = 0;
 int g_pin_threads = 0;
 int g_pin_base_cpu = 0;
@@ -522,7 +589,7 @@ void signal_handler(int sig) {
     if (!shutdown_requested) {
         shutdown_requested = 1;
         const char msg[] =
-            "\n[INTERRUPT] stopping after current batch (Ctrl+C again = force exit)\n";
+            "\n[INTERRUPT] stopping after the current tile, checkpoint follows (Ctrl+C again = force exit)\n";
         ssize_t wr = write(STDERR_FILENO, msg, sizeof(msg) - 1);
         (void)wr;
         return;
@@ -729,7 +796,7 @@ static void precompute_bitvec_blocks(void) {
                     u32 M_mod_p  = g_M_mod_filter[pi];
                     u64 fmask    = g_filter_mask_first[pi][sieve_len <= MAX_SIEVE_CHAIN_LEN ?
                                                             sieve_len : MAX_SIEVE_CHAIN_LEN];
-                    u64 *kv = &jb->l2_kill[(blk * FILTER_PRIMES_COUNT + pi) * BITVEC_L2_STRIDE];
+                    u64 *kvbase = jb->l2_kill;
 
                     for (int k = 0; k < blk_sz; k++) {
                         u32 w = wheel[blk_start + k];
@@ -740,19 +807,19 @@ static void precompute_bitvec_blocks(void) {
                             u32 n_mod_p = j + wM_mod_p;
                             if (n_mod_p >= p) n_mod_p -= p;
                             if ((fmask >> n_mod_p) & 1ULL)
-                                kv[j] |= (1ULL << k);
+                                kvbase[L2K_IDX(num_blocks, blk, pi, j)] |= (1ULL << k);
                         }
                     }
                     /* Apply padding: unused bits in last block always appear killed */
                     for (u32 j = 0; j < p; j++)
-                        kv[j] |= pad_kill;
+                        kvbase[L2K_IDX(num_blocks, blk, pi, j)] |= pad_kill;
                 }
 
                 /* --- ext-L2 kill vectors (primes 67-97) --- */
                 for (int pi = 0; pi < EXT_FILTER_PRIMES_COUNT; pi++) {
                     u32 p        = EXT_FILTER_PRIMES[pi];
                     u32 M_mod_p  = g_M_mod_ext_filter[pi];
-                    u64 *kv = &jb->ext_kill[(blk * EXT_FILTER_PRIMES_COUNT + pi) * BITVEC_EXT_STRIDE];
+                    u64 *kvbase = jb->ext_kill;
                     int sl = sieve_len <= MAX_SIEVE_CHAIN_LEN ? sieve_len : MAX_SIEVE_CHAIN_LEN;
 
                     for (int k = 0; k < blk_sz; k++) {
@@ -762,11 +829,11 @@ static void precompute_bitvec_blocks(void) {
                             u32 n_mod_p = j + wM_mod_p;
                             if (n_mod_p >= p) n_mod_p -= p;
                             if (g_ext_filter_first[pi][sl][n_mod_p])
-                                kv[j] |= (1ULL << k);
+                                kvbase[EXK_IDX(num_blocks, blk, pi, j)] |= (1ULL << k);
                         }
                     }
                     for (u32 j = 0; j < p; j++)
-                        kv[j] |= pad_kill;
+                        kvbase[EXK_IDX(num_blocks, blk, pi, j)] |= pad_kill;
                 }
             }
         }
@@ -809,14 +876,25 @@ static void write_checkpoint(void) {
     snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", g_checkpoint_file);
 
     FILE* fp = fopen(tmp_path, "w");
-    if (!fp) return;
+    if (!fp) {
+        fprintf(stderr, "WARNING: cannot write checkpoint %s\n", tmp_path);
+        return;
+    }
 
+    mpz_t low;
     pthread_mutex_lock(&g_seq_lock);
-    char* tile_hex = mpz_get_str(NULL, 16, g_current_tile);
+    mpz_init_set(low, g_current_tile);
+    for (int t = 0; t < g_active_n; t++)
+        if (g_active[t] && mpz_cmp(g_active_start[t], low) < 0) mpz_set(low, g_active_start[t]);
     pthread_mutex_unlock(&g_seq_lock);
+    char* tile_hex = mpz_get_str(NULL, 16, low);
+    mpz_clear(low);
 
-    fprintf(fp, "v33\n%s\n", tile_hex);
+    /* line 1 version, line 2 resume tile (all that older builds read), line 3 run parameters */
+    fprintf(fp, "v33\n%s\n%s\n", tile_hex, g_checkpoint_meta);
     free(tile_hex);
+    fflush(fp);
+    fsync(fileno(fp));
     fclose(fp);
     rename(tmp_path, g_checkpoint_file);
 }
@@ -845,7 +923,21 @@ static int load_checkpoint(void) {
         fclose(fp);
         return 0;
     }
+    /* optional third line: parameters of the run that wrote it (absent in older checkpoints) */
+    char meta[400] = "";
+    int ch;
+    while ((ch = fgetc(fp)) == '\n' || ch == '\r') { }
+    if (ch != EOF) {
+        ungetc(ch, fp);
+        if (!fgets(meta, sizeof(meta), fp)) meta[0] = 0;
+        meta[strcspn(meta, "\r\n")] = 0;
+    }
     fclose(fp);
+    if (meta[0] && strcmp(meta, g_checkpoint_meta) != 0) {
+        fprintf(stderr, "FATAL: checkpoint %s was written by a run with other parameters\n"
+                        "  checkpoint: %s\n  this run:   %s\n", g_checkpoint_file, meta, g_checkpoint_meta);
+        exit(1);
+    }
 
     char *tile_hex = mpz_get_str(NULL, 16, g_current_tile);
     QPRINTF("RESUMED from checkpoint: tile 0x%s\n", tile_hex);
@@ -998,6 +1090,12 @@ static void generate_optimized_wheels(int chain_length) {
 
     u64 temp_bases_first[16384];
     int num_first = generate_crt_bases(chain_length, KIND_FIRST, temp_bases_first, 16384);
+    if (num_first <= 0) {
+        /* more than 16384 classes (chain length 6 or less): say so, not "No valid CRT bases found" */
+        fprintf(stderr, "FATAL: chain length %d leaves more than 16384 CRT base classes; use --target 7 or higher\n",
+                chain_length);
+        exit(1);
+    }
 
     g_base_wheels = (BaseWheel*)malloc(num_first * sizeof(BaseWheel));
 
@@ -1242,7 +1340,7 @@ static void init_line_sieve(int line_depth) {
     for (int idx = 0; idx < LINE_SIEVE_COUNT; idx++) {
         u32 q = CHAIN_SCREEN_PRIMES[LINE_SIEVE_START_IDX + idx];
 
-        for (int pos = 1; pos <= line_depth && pos < (int)q; pos++) {
+        for (int pos = LS_POS0; pos <= line_depth && pos < (int)q; pos++) {
             u64 pow2 = 1;
             for (int j = 0; j < pos; j++) pow2 = (pow2 * 2) % q;
             u64 inv2pos = mod_inverse(pow2, q);
@@ -1303,6 +1401,75 @@ static void init_line_sieve(int line_depth) {
         }
     }
 }
+
+#ifdef DEEP
+/* Extra sieve stage: primes in (863, bound], chain positions 0..line_depth.
+ * q <= 2^D : bitmask of forbidden residues of n (bit r set iff some position is divisible by q).
+ * q >  2^D : no table. q | 2^j (n+1) - 1 for some j <= D  <=>  2^D (n+1) mod q is a power of two <= 2^D. */
+static void init_deep_sieve(int line_depth, u32 bound) {
+    g_deep_D = line_depth; g_deep_count = 0; g_deep_nbatches = 0;
+    if (line_depth <= 0 || bound <= 863) return;
+    u8 *comp = (u8*)calloc(bound + 1, 1);
+    for (u32 i = 2; (u64)i * i <= bound; i++)
+        if (!comp[i]) for (u32 j = i * i; j <= bound; j += i) comp[j] = 1;
+    size_t mask_bytes = 0;
+    for (u32 q = 865; q <= bound && g_deep_count < DEEP_MAX_PRIMES; q += 2) {
+        if (comp[q]) continue;
+        int idx = g_deep_count++;
+        g_deep_q[idx] = q;
+        g_deep_mask[idx] = NULL;
+        if (line_depth >= 31 || q <= (1u << line_depth)) {
+            size_t words = (q + 63) / 64;
+            u64 *m = (u64*)calloc(words, sizeof(u64));
+            u64 pow2 = 1;                              /* 2^pos mod q */
+            for (int pos = 0; pos <= line_depth; pos++) {
+                u32 r = (u32)((mod_inverse(pow2, q) + q - 1) % q);
+                m[r >> 6] |= 1ULL << (r & 63);
+                pow2 = (pow2 * 2) % q;
+            }
+            g_deep_mask[idx] = m; mask_bytes += words * 8;
+        }
+    }
+    free(comp);
+    int i = 0;
+    while (i < g_deep_count) {
+        u64 prod = 1; int start = i;
+        while (i < g_deep_count) {
+            __uint128_t t = (__uint128_t)prod * g_deep_q[i];
+            if (t >> (63 - line_depth)) break;         /* keep (r+1) << D inside 64 bits... product < 2^(63-D) */
+            prod = (u64)t; i++;
+        }
+        if (i == start) { prod = g_deep_q[i]; i++; }   /* single prime always fits */
+        g_deep_batches[g_deep_nbatches].prod = prod;
+        g_deep_batches[g_deep_nbatches].start = start;
+        g_deep_batches[g_deep_nbatches].count = i - start;
+        g_deep_nbatches++;
+    }
+    QPRINTF("DEEP sieve: %d primes in (863, %u], %d batches, positions 0..%d, masks %zu KB\n",
+            g_deep_count, bound, g_deep_nbatches, line_depth, mask_bytes / 1024);
+}
+
+/* R = n mod batch product. Returns 1 if some chain position 0..D is divisible by a prime of the batch. */
+static inline int deep_batch_kill(u64 R, const DeepBatch *db, u64 *tests) {
+    u64 X = 0; int have_X = 0;
+    for (int j = 0; j < db->count; j++) {
+        int idx = db->start + j;
+        u32 q = g_deep_q[idx];
+        (*tests)++;
+        const u64 *m = g_deep_mask[idx];
+        if (m) {
+            u32 r = (u32)(R % q);
+            if ((m[r >> 6] >> (r & 63)) & 1ULL) return 1;
+        } else {
+            /* X = 2^D (n+1) mod prod, exact because prod < 2^(63-D) */
+            if (!have_X) { X = ((R + 1) << g_deep_D) % db->prod; have_X = 1; }
+            u32 x = (u32)(X % q);
+            if (x && !(x & (x - 1)) && x <= (1u << g_deep_D)) return 1;
+        }
+    }
+    return 0;
+}
+#endif
 
 /* =============================================================================
  * OPT-15: NATIVE 128-BIT MONTGOMERY ARITHMETIC
@@ -2056,6 +2223,9 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
     u64 local_non_roots = 0, local_prefilter_skip = 0;
     u64 local_screen_saved = 0, local_links_tested = 0;
     u64 local_line_passed = 0, local_line_rejected = 0;
+#ifdef DEEP
+    u64 local_deep_passed = 0, local_deep_rejected = 0, local_deep_tests = 0;
+#endif
     int local_best_length = 0;  /* FIX-2: track best chain locally */
 
     mpz_t my_tile_start, my_tile_end;
@@ -2137,6 +2307,10 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
             mpz_add_ui(my_tile_end, g_current_tile, cfg->tiles_per_batch * WHEEL_PERIOD);
             if (mpz_cmp(my_tile_end, g_k_range_max) > 0) mpz_set(my_tile_end, g_k_range_max);
             mpz_set(g_current_tile, my_tile_end);
+            if (cfg->thread_id < g_active_n) {
+                mpz_set(g_active_start[cfg->thread_id], my_tile_start);
+                g_active[cfg->thread_id] = 1;
+            }
             pthread_mutex_unlock(&g_seq_lock);
         }
 
@@ -2272,6 +2446,21 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
                 int bitvec_using = (g_bitvec_enabled && g_bitvec_buckets != NULL);
                 if (bitvec_using) {
                     BitvecBucket *jb = &g_bitvec_buckets[b * 6 + valid_k_mod6];
+#ifdef TRANSPOSE
+                    {
+                        const int nb_all = jb->num_blocks;
+                        const int nb = nb_all < 128 ? nb_all : 128;
+                        for (int blk = 0; blk < nb; blk++) bitvec_block_kills[blk] = 0;
+                        for (int pi = 0; pi < FILTER_PRIMES_COUNT; pi++) {
+                            const u64 *row = &jb->l2_kill[L2K_IDX(nb_all, 0, pi, base_tile_l2[pi])];
+                            for (int blk = 0; blk < nb; blk++) bitvec_block_kills[blk] |= row[blk];
+                        }
+                        for (int pi = 0; pi < EXT_FILTER_PRIMES_COUNT; pi++) {
+                            const u64 *row = &jb->ext_kill[EXK_IDX(nb_all, 0, pi, base_tile_ext[pi])];
+                            for (int blk = 0; blk < nb; blk++) bitvec_block_kills[blk] |= row[blk];
+                        }
+                    }
+#else
                     for (int blk = 0; blk < jb->num_blocks && blk < 128; blk++) {
                         u64 C = 0;
                         for (int pi = 0; pi < FILTER_PRIMES_COUNT; pi++)
@@ -2282,6 +2471,7 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
                                               + base_tile_ext[pi]];
                         bitvec_block_kills[blk] = C;
                     }
+#endif
                 }
 
                 /* OPT-B: bit-scan survivor iteration.
@@ -2391,6 +2581,30 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
                         local_line_passed++;
                     }
 
+#ifdef DEEP
+                    if (g_deep_nbatches > 0) {
+                        int deep_dead = 0;
+                        if (UNLIKELY(g_wide_mode)) {
+                            mpz_set(cfg->temp, cfg->tile_start);
+                            mpz_add_ui(cfg->temp, cfg->temp, k_offset);
+                            mpz_mul_ui(cfg->n, cfg->temp, LATTICE_M);
+                            mpz_add_ui(cfg->n, cfg->n, bw->base);
+                            for (int tb = 0; tb < g_deep_nbatches; tb++) {
+                                u64 R = mpz_fdiv_ui(cfg->n, g_deep_batches[tb].prod);
+                                if (deep_batch_kill(R, &g_deep_batches[tb], &local_deep_tests)) { deep_dead = 1; break; }
+                            }
+                        } else {
+                            u128 nn = (tile128 + k_offset) * (u128)LATTICE_M + bw->base;
+                            for (int tb = 0; tb < g_deep_nbatches; tb++) {
+                                u64 R = (u64)(nn % g_deep_batches[tb].prod);
+                                if (deep_batch_kill(R, &g_deep_batches[tb], &local_deep_tests)) { deep_dead = 1; break; }
+                            }
+                        }
+                        if (deep_dead) { local_deep_rejected++; continue; }
+                        local_deep_passed++;
+                    }
+#endif
+
                     if (UNLIKELY(g_sieve_only_mode)) continue;
 
                     if (UNLIKELY(g_wide_mode)) {
@@ -2412,6 +2626,9 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
                     if (mpz_cmp(cfg->n, g_n_range_max) > 0) continue;
 
                     /* Trial division via GMP */
+#ifdef P0_KILL
+                    if (g_line_depth <= 0)
+#endif
                     {
                         int trial_fail = 0;
                         for (int tb = 0; tb < g_num_batches_extl2; tb++) {
@@ -2576,6 +2793,9 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
                     if (n128 > n_max128) continue;
 
                     /* OPT-15: Batched trial division + native MR */
+#ifdef P0_KILL
+                    if (g_line_depth <= 0)
+#endif
                     {
                         int trial_fail = 0;
                         for (int tb = 0; tb < g_num_batches_extl2; tb++) {
@@ -2758,6 +2978,10 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
         g_results.chain_links_tested += local_links_tested;
         g_results.line_sieve_passed += local_line_passed;
         g_results.line_sieve_rejected += local_line_rejected;
+#ifdef DEEP
+        g_deep_passed += local_deep_passed; g_deep_rejected += local_deep_rejected; g_deep_tests += local_deep_tests;
+        local_deep_passed = local_deep_rejected = local_deep_tests = 0;
+#endif
         /* FIX-2: Flush local best chain length */
         if (local_best_length > g_results.best_length)
             g_results.best_length = local_best_length;
@@ -2768,6 +2992,18 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
         pthread_mutex_unlock(&g_results.lock);
 
         flush_thread_found_buffer(cfg);
+
+        /* checkpoint low-water mark: release the batch, or record where it stopped */
+        if (cfg->thread_id < g_active_n) {
+            pthread_mutex_lock(&g_seq_lock);
+            if (g_active[cfg->thread_id]) {
+                if (mpz_cmp(cfg->tile_start, my_tile_end) >= 0)
+                    g_active[cfg->thread_id] = 0;
+                else
+                    mpz_set(g_active_start[cfg->thread_id], cfg->tile_start);
+            }
+            pthread_mutex_unlock(&g_seq_lock);
+        }
 
         local_tiles = 0; local_wheel = 0; local_filter = 0;
         local_ext_filter = 0; local_primes = 0; local_chains = 0;
@@ -2866,8 +3102,12 @@ static void print_usage(const char* prog) {
     printf("  --resume           Resume from checkpoint file\n");
     printf("  --ckpt-interval N  Checkpoint interval in seconds (default: 60)\n");
     printf("  --chunk-tiles N    Tiles per random chunk (default: 500)\n");
-    printf("  --line-depth N     Line-sieve: check positions 1..N for primes 101-863 (0=off, default: 17)\n");
+    printf("  --line-depth N     Line-sieve: check positions 0..N for primes 101-863 (0=off, default: 17)\n");
     printf("                     Recommended: 5 for CC14+, 8 for CC16+, 17 for CC18\n");
+    printf("  --deep-sieve N     Also sieve line-sieve survivors with primes 865..N, same positions\n");
+    printf("                     (0=off, default; 865 <= N <= 100000). Fewer primality tests; chains\n");
+    printf("                     shorter than line depth + 1 whose first composite term has such a\n");
+    printf("                     factor are no longer logged\n");
     printf("  --sieve-only       Run only sieve filters (no primality proving); for benchmarking\n");
     printf("  --no-bitvec        Disable bit-vector L2+ext-L2 filter (fallback to v33 per-candidate mode)\n");
     printf("  --no-ext2          Disable OPT-G super-ext-L2 filter (faster sieve, more proving work)\n");
@@ -3343,6 +3583,7 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--line-depth") && i+1 < argc)
             g_line_depth = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--sieve-only")) g_sieve_only_mode = 1;
+        else if (!strcmp(argv[i], "--deep-sieve") && i+1 < argc) g_deep_bound = (u32)strtoul(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--no-bitvec")) g_bitvec_enabled = 0;
         else if (!strcmp(argv[i], "--no-ext2")) { g_ext2_enabled = 0; g_ext2_auto = 0; }
         else if (!strcmp(argv[i], "--ext2"))    { g_ext2_enabled = 1; g_ext2_auto = 0; }
@@ -3368,6 +3609,11 @@ int main(int argc, char** argv) {
      * --target 0 or negative → invalid loop bounds and wheel generation. */
     if (target_bits < 2) {
         fprintf(stderr, "ERROR: --bits must be >= 2 (got %d)\n", target_bits);
+        return 1;
+    }
+    if (g_deep_bound && (g_deep_bound < 865 || g_deep_bound > DEEP_MAX_BOUND)) {
+        fprintf(stderr, "ERROR: --deep-sieve N needs 865 <= N <= %u, or 0 for off (got %u)\n",
+                DEEP_MAX_BOUND, g_deep_bound);
         return 1;
     }
     if (target_length < 1) {
@@ -3493,6 +3739,7 @@ int main(int argc, char** argv) {
         if (g_line_depth > target_length - 1)
             g_line_depth = target_length - 1;
         init_line_sieve(g_line_depth);
+        if (g_deep_bound) init_deep_sieve(g_line_depth, g_deep_bound);
     }
 
     QPRINTF("\n=== LEVEL 3: PRIMALITY ===\n");
@@ -3591,9 +3838,22 @@ int main(int argc, char** argv) {
     mpz_fdiv_q_ui(g_current_tile, g_k_range_min, WHEEL_PERIOD);
     mpz_mul_ui(g_current_tile, g_current_tile, WHEEL_PERIOD);
 
+    snprintf(g_checkpoint_meta, sizeof(g_checkpoint_meta), "# target=%d line=%d bits=%d prefix=%s",
+             target_length, g_line_depth, target_bits, prefix_str ? prefix_str : "-");
+
     /* Resume from checkpoint if requested */
     if (resume_mode && g_checkpoint_file) {
-        load_checkpoint();
+        if (load_checkpoint()) {
+            mpz_t lo;
+            mpz_init(lo);
+            mpz_fdiv_q_ui(lo, g_k_range_min, WHEEL_PERIOD);
+            mpz_mul_ui(lo, lo, WHEEL_PERIOD);
+            if (mpz_cmp(g_current_tile, lo) < 0 || mpz_cmp(g_current_tile, g_k_range_max) > 0) {
+                fprintf(stderr, "FATAL: checkpoint tile is outside the range of --bits/--prefix of this run\n");
+                exit(1);
+            }
+            mpz_clear(lo);
+        }
     }
 
     QPRINTF("\n=== SEARCH CONFIGURATION ===\n");
@@ -3670,6 +3930,13 @@ int main(int argc, char** argv) {
     struct timeval start_time, now;
     gettimeofday(&start_time, NULL);
     g_last_checkpoint_time = start_time.tv_sec + start_time.tv_usec / 1e6;
+
+    if (g_sequential_mode) {
+        g_active = (int*)calloc((size_t)num_threads, sizeof(int));
+        g_active_start = (mpz_t*)malloc((size_t)num_threads * sizeof(mpz_t));
+        for (int i = 0; i < num_threads; i++) mpz_init(g_active_start[i]);
+        g_active_n = num_threads;
+    }
 
     for (int i = 0; i < num_threads; i++) {
         u64 batch = g_random_chunk_mode ? g_chunk_tiles :
@@ -3762,15 +4029,16 @@ int main(int argc, char** argv) {
         if (!continuous_mode && !g_sequential_mode && elapsed > 10) break;
     }
 
-    /* Final checkpoint before exit */
-    if (g_checkpoint_file && g_sequential_mode) write_checkpoint();
-
     if (!g_search_complete) shutdown_requested = 1;
 
     for (int i = 0; i < num_threads; i++) {
         pthread_join(threads[i], NULL);
         cleanup_thread_config(&configs[i]);
     }
+
+    /* Final checkpoint after the workers stopped, so the low-water mark is the exact resume point
+     * (written before the join, it skipped the unfinished part of each batch after Ctrl+C) */
+    if (g_checkpoint_file && g_sequential_mode) write_checkpoint();
 
     QPRINTF("\n\n");
     if (g_search_complete) QPRINTF("*** SEARCH COMPLETE ***\n\n");
@@ -3794,6 +4062,11 @@ int main(int argc, char** argv) {
                (unsigned long long)g_results.line_sieve_rejected,
                100.0 * g_results.line_sieve_rejected / (line_total + 1),
                g_line_depth, LINE_SIEVE_COUNT);
+    }
+    if (g_deep_bound) {
+        QPRINTF("Deep sieve:            %llu passed, %llu rejected, %.1f prime tests per line-sieve survivor\n",
+               (unsigned long long)g_deep_passed, (unsigned long long)g_deep_rejected,
+               (double)g_deep_tests / (double)(g_deep_passed + g_deep_rejected + 1));
     }
     QPRINTF("Primes found:          %llu\n", (unsigned long long)g_results.primes_found);
     QPRINTF("Prefilter skipped:     %llu (%.1f%% of roots)\n",

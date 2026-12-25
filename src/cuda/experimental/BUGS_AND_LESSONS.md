@@ -159,3 +159,47 @@ Pool-size sweep showed aggregate throughput is flat across pool sizes
 reported per-variant to compare against single-shape search. Aggregate
 G(Q,V)/s flatters the engine when it's actually trading speed for
 breadth.
+
+## 7. Chains met after their first term were dropped
+
+**Symptom.** None visible. Both prove paths skipped these candidates
+without counting them; a code review found it.
+
+**Root cause.** The root check returned when (p−1)/2 was prime, in the
+CPU prove worker and in the GPU prove kernel. Then p is a later term of
+a chain that starts lower, so the chain is longer than what the sieve
+saw from p. With random Q the lattice point of the first term is
+unlikely to come up again, and in a sequential band a first term just
+below the band is never tested at all. v15 walks back to the first term
+instead.
+
+**Fix.** While (p−1)/2 is prime, step back to it; then follow the chain
+from the first term. The `HIT` line's `p_0` is that first term, as
+HOWTO.md describes it, `len` is the full length, and `A` is still the
+lattice point that was tested. A chain met at its root and at a later
+term now gives one `HIT` and one `HIT-DUP` line on both prove paths
+(`--no-dedup-p0` lists every meeting as a `HIT`). The GPU prove path
+reports how many steps it walked back; its `HIT len=` lines now end in
+`p_0=0x...`, and the host recounts each chain from `p_0` with GMP.
+
+**Lesson.** A candidate whose predecessor is prime is not a false
+start: it is part of a chain longer than the one being looked for.
+
+## 8. GPU prove past 127 bits
+
+**Symptom.** None visible: wrong primality answers, no warning.
+
+**Root cause.** The GPU prove kernel's Miller–Rabin (`gu128_mulmod`)
+doubles and adds values below the modulus in 128 bits, so it is exact
+only below 2^127. The run checked only `--bits >= 128`, but a chain of
+L terms from an N-bit start reaches N + L − 1 bits. Without `--bits`
+the terms keep growing with A.
+
+**Fix.** With `--bits N`, when N + L − 1 > 127 (L the larger of
+`--target` and `--min-report-len`) the run proves on the CPU with GMP
+and prints a `NOTE`. Without `--bits` a GPU-prove run stops before the
+first tile whose terms could reach 2^127 and prints that tile. The
+q-iter path always proves on the CPU and is not affected.
+
+**Lesson.** A width check must cover the largest number the code
+tests, not the size of the start.

@@ -15,6 +15,9 @@ gcc -O3 -march=native -flto -o cc_v34_bit-vector_10 \
 
 Requires: GCC with `__builtin_ctzll`, GMP, pthreads.
 
+Add `-DLEGACY_SIEVE` to build the line sieve and kill-table layout used before
+December 2026 (for comparisons). The checkpoint fixes apply to both builds.
+
 ## Quick Start
 
 ```bash
@@ -48,7 +51,10 @@ Requires: GCC with `__builtin_ctzll`, GMP, pthreads.
 | `--no-ext2` | Disable OPT-G super-ext-L2 filter |
 | `--ext2` | Force-enable OPT-G (overrides auto-tune at low bits) |
 | `--sieve-only` | Run sieve filters only (no proving), for throughput checks |
-| `--line-depth N` | Line-sieve depth (default 17; use 14 for CC15) |
+| `--line-depth N` | Line sieve over chain positions 0..N (default 17; use 14 for CC15) |
+| `--deep-sieve N` | Also sieve line-sieve survivors with primes 865..N (off by default; 865 ≤ N ≤ 100000) |
+| `--checkpoint FILE` | Write a checkpoint to FILE (sequential mode) |
+| `--resume` | Resume from the checkpoint file |
 | `--screen-primes N` | Number of chain screening primes (default 132) |
 
 ## What’s New vs v33_03
@@ -65,6 +71,50 @@ Short summary of the effective changes:
 
 The primary benchmark summary is included in the header of
 `cc_gmp_v34_bit-vector_10.c`.
+
+## Fixes and changes, December 2026
+
+- **Checkpoint and resume.** The checkpoint saved the next tile not yet handed
+  to a thread, and the last one was written before the threads stopped. A
+  resume after Ctrl+C, a kill or a crash therefore skipped the unsearched part
+  of up to one 500-tile batch per thread. The checkpoint now holds the first
+  tile not yet searched of the lowest batch in flight, and the last one is
+  written after the threads have stopped. In a 52-bit, target-11 sweep stopped
+  after a few seconds and resumed, the old build lost 3 and 2 of the 90 chains
+  (two trials), the fixed build none (three trials).
+- **Checkpoint parameters.** A third checkpoint line records target, line
+  depth, bits and prefix (older builds ignore it). Resuming with other values,
+  or from a tile outside the `--bits`/`--prefix` range, stops with FATAL.
+- **Short targets.** `--target 6` or lower gives more than 16384 CRT base
+  classes. The run stopped with a misleading "No valid CRT bases found"; it
+  now names the class limit as the cause.
+- **Line sieve at position 0.** The line sieve also covers the root itself, so
+  the per-candidate trial division of the root is skipped: about 32% fewer
+  line-sieve survivors, same chains.
+- **Kill-table layout.** The bit-vector kill tables keep the block index
+  innermost.
+- **`--deep-sieve N`** (off by default) sieves line-sieve survivors with the
+  primes 865..N at the same chain positions, so far fewer candidates reach the
+  primality tests. Every root in the searched range whose chain has more than
+  line-depth terms is still found. Shorter chains, and chains whose root lies
+  below the range and that were found through a later term, can be lost, as
+  with the line sieve itself.
+
+Same range, 16 threads, wall time:
+
+| Run | Before | Now | `--deep-sieve 3000` |
+|-----|-------:|----:|--------------------:|
+| 89 bits, target 18, sieve only | 18.1 s | 14.2 s | 14.2 s |
+| 89 bits, target 18 | 18.1–19.1 s | 14.2 s | 14.2 s (prime tests 549804 → 32753) |
+| 153 bits, target 15, line depth 14 | 14.4 s | 7.8 s | 6.7 s (prime tests 372684 → 36427) |
+
+Before and now run the same number of primality tests and find the same
+chains.
+
+Checks of the fixed build: `--test` passes (19 of 19). A 52-bit, target-11
+sweep gives the same 90 chains as before, including all 77 roots of a
+brute-force reference. All 266 known roots in the root test are found with
+the correct length (also with `--deep-sieve 3000`).
 
 ## Correctness
 

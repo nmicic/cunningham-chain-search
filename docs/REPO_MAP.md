@@ -7,8 +7,12 @@ CC18/
 │
 ├── src/
 │   ├── cuda/                  GPU filter engine (CUDA)
-│   │   ├── cc18_filter_cuda_CpC_v13.cu    Production GPU sieve + prover
-│   │   └── cc18_filter_cuda_CpC_v13b.cu   Variant
+│   │   ├── README.md                      Engine overview, fixes, build lines
+│   │   ├── cc18_filter_cuda_CpC_v13.cu    Production GPU sieve + prover (first kind)
+│   │   ├── cc18_filter_cuda_CpC_v13b.cu   Second-kind variant of v13
+│   │   ├── cc18_filter_cuda_CpC_v15.cu    Throughput-optimized first kind
+│   │   ├── cc18_filter_cuda_CpC_v15b.cu   Second-kind variant of v15
+│   │   └── experimental/                  v16 fingerprint-pool engine
 │   └── cpu/                   CPU search engine (C + GMP)
 │       └── cc_gmp_v33_03.c   Production CPU sieve + prover (wide-mode, >127-bit)
 │

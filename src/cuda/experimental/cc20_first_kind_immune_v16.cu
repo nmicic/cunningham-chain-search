@@ -170,7 +170,7 @@ static const u32 V16_SMALL_PRIMES[] = {
  * *top* of cpu_prove_worker before the expensive Fermat/MR. Math is
  * identical to the GPU sieve — Q must not match the forbid set for any
  * active extended prime. Mirrors v34 OPT-C's packed u64 kill table
- * (cc_gmp_v34_bit-vector_10.c:224). */
+ * (g_line_kill_packed in cc_gmp_v34_bit-vector_10.c). */
 static const u32 V16_EXT_PRIMES[] = {
      509,  521,  523,  541,  547,  557,  563,  569,
      571,  577,  587,  593,  599,  601,  607,  613,
@@ -2325,9 +2325,14 @@ __global__ void v16_k15_mul_u128_selftest_kernel(
  *     1. Reconstruct A from (tile_in_launch, woff_idx).
  *     2. Build AD = A * D, p_top = (AD << (E+target-1)) - 1.
  *     3. Reverse-depth top-position MR.
- *     4. Trial divide / root MR / root check.
+ *     4. Trial divide / root MR; walk back to the chain's first term.
  *     5. Forward chain follow.
  *     6. Emit ChainResult if chain_len >= min_report_len.
+ *
+ *   gu128_is_prime is exact only below 2^127. The host keeps the terms
+ *   the run needs below that (see k2_tile_limit and the --bits check) or
+ *   proves on the CPU; the forward follow stops at the limit and the host
+ *   recounts every reported chain with GMP.
  * ============================================================================ */
 __global__ __launch_bounds__(V16_THREADS, 4)
 void v16_prove_kernel(
@@ -2340,6 +2345,7 @@ void v16_prove_kernel(
     u64                      *d_chain_a_hi,
     u32                      *d_chain_len,
     u32                      *d_chain_top_pass,
+    u32                      *d_chain_back,
     u32                      *d_chain_root_prime,
     unsigned long long       *d_pass_top,
     unsigned long long       *d_chains_emitted
@@ -2397,18 +2403,27 @@ void v16_prove_kernel(
 
     if (!gu128_is_prime(p_lo)) return;
 
+    /* If (p-1)/2 is prime, p is a later term of a chain that starts lower:
+     * walk back to the first term (as the CPU prove worker does) instead
+     * of dropping the chain. The host rebuilds p_0 from back_steps. */
+    gu128 one = gu128_from_u64(1);
+    int back_steps = 0;
     {
-        gu128 pred = gu128_shr1(gu128_sub(p_lo, gu128_from_u64(1)));
-        if (pred.hi > 0 || pred.lo >= 2) {
-            if (gu128_is_prime(pred)) return;
+        gu128 first = p_lo;
+        while (back_steps < V16_MAX_TARGET * 2) {
+            gu128 pred = gu128_shr1(gu128_sub(first, one));
+            if (pred.hi == 0 && pred.lo < 2) break;
+            if (!gu128_is_prime(pred)) break;
+            first = pred;
+            back_steps++;
         }
     }
-    if (d_chain_root_prime) atomicAdd(d_chain_root_prime, 1u);
+    if (back_steps == 0 && d_chain_root_prime) atomicAdd(d_chain_root_prime, 1u);
 
-    int chain_len = 1;
+    int chain_len = 1 + back_steps;
     gu128 current = p_lo;
-    gu128 one = gu128_from_u64(1);
     while (chain_len < V16_MAX_TARGET * 2) {
+        if (current.hi >> 62) break;           /* next term >= 2^127 */
         gu128 next = gu128_add(gu128_shl1(current), one);
         if (!gu128_is_prime(next)) break;
         chain_len++;
@@ -2423,6 +2438,7 @@ void v16_prove_kernel(
         d_chain_a_hi[slot]    = A.hi;
         d_chain_len[slot]     = (u32)chain_len;
         d_chain_top_pass[slot] = (chain_len >= d_target_len) ? 1u : 0u;
+        d_chain_back[slot]    = (u32)back_steps;
     }
     if (d_chains_emitted) atomicAdd(d_chains_emitted, 1ULL);
 }
@@ -2703,12 +2719,22 @@ static void *cpu_prove_worker(void *arg) {
                 break;
             }
         }
+        /* If (p-1)/2 is prime, p is a later term of a chain that starts
+         * lower and is longer than the target. Walk back to its first
+         * term, as v15 does, and follow the chain from there. p_0 in the
+         * hit log is always the first term; A stays the lattice point
+         * that was tested. */
+        int back_steps = 0;
         if (!birth_certified) {
-            mpz_sub_ui(pred, p, 1);
-            mpz_fdiv_q_2exp(pred, pred, 1);
-            if (mpz_cmp_ui(pred, 2) >= 0 && mpz_probab_prime_p(pred, 2) != 0) continue;
+            for (;;) {
+                mpz_sub_ui(pred, p, 1);
+                mpz_fdiv_q_2exp(pred, pred, 1);
+                if (mpz_cmp_ui(pred, 2) < 0 || mpz_probab_prime_p(pred, 2) == 0) break;
+                mpz_set(p, pred);
+                if (++back_steps >= 2 * V16_MAX_TARGET) break;
+            }
         }
-        loc_root++;
+        if (back_steps == 0) loc_root++;
 
         int chain_len = 1;
         mpz_set(cur, p);
@@ -6354,6 +6380,47 @@ int main(int argc, char **argv) {
     }
     printf("#   coeff primorial = %llu\n", (unsigned long long)wh.primorial);
     printf("#   wheel n_admissible = %u\n", wh.n_admissible);
+
+    /* GPU prove (K2) is exact only for terms below 2^127 (gu128_is_prime).
+     * A chain of L terms whose first term has N bits stays below
+     * 2^(N+L-1), with L = max(target, min-report-len).
+     *   --bits N : prove on the CPU with GMP when N + L - 1 > 127.
+     *   no --bits: terms grow with A, so GPU prove stops at the first
+     *              tile where they could reach 2^127 (k2_tile_limit). */
+    u64 k2_tile_limit = ~(u64)0;
+    if (!g_cfg.cpu_prove) {
+        int need_len = g_cfg.target_len > g_cfg.min_report_len
+                     ? g_cfg.target_len : g_cfg.min_report_len;
+        if (g_cfg.target_bits > 0) {
+            if (g_cfg.target_bits + need_len - 1 >= 128) {
+                fprintf(stderr,
+                    "NOTE: --bits %d with chains of %d terms needs terms up to %d bits,\n"
+                    "  more than GPU prove handles (127); proving on the CPU with %d threads\n"
+                    "  (set the count with --prove-threads N).\n",
+                    g_cfg.target_bits, need_len, g_cfg.target_bits + need_len - 1,
+                    g_cfg.prove_threads);
+                g_cfg.cpu_prove = 1;
+            }
+        } else {
+            /* Tiles t < k2_tile_limit have A < (t+1)*primorial <=
+             * floor(2^(127-s)/D) + 1, so A*D*2^s - 1 < 2^127, where
+             * s = E + L - 1 is the top term's shift. */
+            int s_top = g_cfg.exp_start + need_len - 1;
+            k2_tile_limit = 0;
+            if (s_top < 127) {
+                mpz_t z_lim, z_Dk;
+                mpz_init(z_lim);
+                mpz_init_set_str(z_Dk, g_cfg.D_dec, 10);
+                mpz_setbit(z_lim, (unsigned long)(127 - s_top));
+                mpz_fdiv_q(z_lim, z_lim, z_Dk);
+                mpz_add_ui(z_lim, z_lim, 1);
+                mpz_fdiv_q_ui(z_lim, z_lim, (unsigned long)wh.primorial);
+                k2_tile_limit = mpz_fits_ulong_p(z_lim)
+                              ? (u64)mpz_get_ui(z_lim) : ~(u64)0;
+                mpz_clears(z_lim, z_Dk, NULL);
+            }
+        }
+    }
     if (g_cfg.n_pool_primes > 0) {
         printf("#   pool-primes: ");
         for (int i = 0; i < g_cfg.n_pool_primes; i++)
@@ -6615,13 +6682,14 @@ int main(int argc, char **argv) {
     /* Output buffers. */
     u32 *d_chain_count;
     u64 *d_chain_a_lo, *d_chain_a_hi;
-    u32 *d_chain_len_out, *d_chain_top_pass, *d_chain_root_prime;
+    u32 *d_chain_len_out, *d_chain_top_pass, *d_chain_back, *d_chain_root_prime;
     unsigned long long *d_cand_total, *d_pass_sieve, *d_pass_top, *d_chains_emitted;
     CUDA_CHECK(cudaMalloc(&d_chain_count, sizeof(u32)));
     CUDA_CHECK(cudaMalloc(&d_chain_a_lo,  V16_MAX_RESULTS * sizeof(u64)));
     CUDA_CHECK(cudaMalloc(&d_chain_a_hi,  V16_MAX_RESULTS * sizeof(u64)));
     CUDA_CHECK(cudaMalloc(&d_chain_len_out, V16_MAX_RESULTS * sizeof(u32)));
     CUDA_CHECK(cudaMalloc(&d_chain_top_pass, V16_MAX_RESULTS * sizeof(u32)));
+    CUDA_CHECK(cudaMalloc(&d_chain_back, V16_MAX_RESULTS * sizeof(u32)));
     CUDA_CHECK(cudaMalloc(&d_chain_root_prime, sizeof(u32)));
     CUDA_CHECK(cudaMalloc(&d_cand_total, sizeof(unsigned long long)));
     CUDA_CHECK(cudaMalloc(&d_pass_sieve, sizeof(unsigned long long)));
@@ -6713,6 +6781,12 @@ int main(int argc, char **argv) {
      * --bits was given. */
     if (g_cfg.start_tile > a_tile_start) a_tile_start = g_cfg.start_tile;
     if (g_cfg.end_tile && g_cfg.end_tile < a_tile_end) a_tile_end = g_cfg.end_tile;
+    if (a_tile_end > k2_tile_limit) {
+        a_tile_end = k2_tile_limit;
+        printf("#   NOTE       : GPU prove stops before tile %llu, where chain terms\n"
+               "#                could reach 2^127; use --cpu-prove to go past it\n",
+               (unsigned long long)k2_tile_limit);
+    }
 
     /* Resume. */
     u64 a_tile_cursor = a_tile_start;
@@ -6884,7 +6958,7 @@ int main(int argc, char **argv) {
                     a_tile_for_slot[cur_slot],
                     d_chain_count,
                     d_chain_a_lo, d_chain_a_hi, d_chain_len_out, d_chain_top_pass,
-                    d_chain_root_prime,
+                    d_chain_back, d_chain_root_prime,
                     d_pass_top, d_chains_emitted);
                 CUDA_CHECK(cudaGetLastError());
             }
@@ -7007,7 +7081,10 @@ int main(int argc, char **argv) {
         printf("  top_pass      : %llu\n", pt);
         printf("  root_prime    : %u\n", croot);
         printf("  chains>=%d    : %u\n", g_cfg.min_report_len, ccount);
-        printf("  chains_emitted: %llu\n", ce);
+        if (g_cfg.cpu_prove)
+            printf("  chains_emitted: %llu\n", ce);
+        else  /* GPU prove counts every lattice point it proved */
+            printf("  chains_emitted: %llu (lattice points; a chain can be met at more than one)\n", ce);
         if (g_cfg.sieve_variants && d_variant_sieve_pass && n_variants > 0) {
             unsigned long long *h_vps = (unsigned long long *)calloc(
                 n_variants, sizeof(unsigned long long));
@@ -7073,20 +7150,66 @@ int main(int argc, char **argv) {
             u64 *h_a_hi = (u64 *)malloc(drain * sizeof(u64));
             u32 *h_len  = (u32 *)malloc(drain * sizeof(u32));
             u32 *h_top  = (u32 *)malloc(drain * sizeof(u32));
+            u32 *h_back = (u32 *)malloc(drain * sizeof(u32));
             CUDA_CHECK(cudaMemcpy(h_a_lo, d_chain_a_lo, drain * sizeof(u64), cudaMemcpyDeviceToHost));
             CUDA_CHECK(cudaMemcpy(h_a_hi, d_chain_a_hi, drain * sizeof(u64), cudaMemcpyDeviceToHost));
             CUDA_CHECK(cudaMemcpy(h_len,  d_chain_len_out, drain * sizeof(u32), cudaMemcpyDeviceToHost));
             CUDA_CHECK(cudaMemcpy(h_top,  d_chain_top_pass, drain * sizeof(u32), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(cudaMemcpy(h_back, d_chain_back, drain * sizeof(u32), cudaMemcpyDeviceToHost));
             printf("\n=== CHAIN HITS (drain %u of %u, GPU prove) ===\n", drain, ccount);
+            /* K2 returns the lattice point A it tested and how many steps it
+             * walked back from p = A*D*2^E - 1. Rebuild the first term p_0
+             * with GMP and recount the chain from it with 25 MR rounds per
+             * term (the GPU follow stops below 2^127). */
+            mpz_t z_p0, z_t, z_D;
+            mpz_inits(z_p0, z_t, NULL);
+            mpz_init_set_str(z_D, g_cfg.D_dec, 10);
+            u32 n_dup = 0;
             for (u32 i = 0; i < drain; i++) {
                 u128 A = ((u128)h_a_hi[i] << 64) | h_a_lo[i];
                 char buf[80]; u128_to_dec(A, buf, sizeof(buf));
-                printf("  chain_len=%u  top_pass=%u  A=%s\n",
-                       h_len[i], h_top[i], buf);
-                if (log_fp) fprintf(log_fp, "HIT len=%u top_pass=%u A=%s seed=%s\n",
-                                    h_len[i], h_top[i], buf, g_cfg.seed_name);
+                mpz_set_str(z_p0, buf, 10);
+                mpz_mul(z_p0, z_p0, z_D);
+                mpz_mul_2exp(z_p0, z_p0, (unsigned long)g_cfg.exp_start);
+                mpz_sub_ui(z_p0, z_p0, 1);
+                for (u32 b = 0; b < h_back[i]; b++) {
+                    mpz_sub_ui(z_p0, z_p0, 1);
+                    mpz_fdiv_q_2exp(z_p0, z_p0, 1);
+                }
+                u32 len = 0;
+                mpz_set(z_t, z_p0);
+                while (len < 2 * V16_MAX_TARGET && mpz_probab_prime_p(z_t, 25) != 0) {
+                    len++;
+                    mpz_mul_2exp(z_t, z_t, 1);
+                    mpz_add_ui(z_t, z_t, 1);
+                }
+                u32 top = (len >= (u32)g_cfg.target_len) ? 1u : 0u;
+                char *p0_hex = mpz_get_str(NULL, 16, z_p0);
+                /* A chain longer than the target is met at several lattice
+                 * points (each later term is A*D*2^E - 1 with A doubled), and
+                 * every meeting is now walked back to the same p_0. As on the
+                 * CPU prove path, the first one is a HIT and the others are
+                 * HIT-DUP lines (--no-dedup-p0 lists them all as HIT). */
+                int p0_is_new = g_cfg.dedup_p0
+                              ? v16_dedup_check_insert(v16_p0_fingerprint(z_p0)) : 1;
+                if (p0_is_new) {
+                    printf("  chain_len=%u  top_pass=%u  A=%s  p_0=0x%s\n",
+                           len, top, buf, p0_hex);
+                    if (log_fp) fprintf(log_fp, "HIT len=%u top_pass=%u A=%s seed=%s p_0=0x%s\n",
+                                        len, top, buf, g_cfg.seed_name, p0_hex);
+                } else {
+                    n_dup++;
+                    printf("  HIT-DUP chain_len=%u  A=%s  p_0=0x%s\n", len, buf, p0_hex);
+                    if (log_fp) fprintf(log_fp, "HIT-DUP len=%u top_pass=%u A=%s seed=%s p_0=0x%s\n",
+                                        len, top, buf, g_cfg.seed_name, p0_hex);
+                }
+                free(p0_hex);
             }
-            free(h_a_lo); free(h_a_hi); free(h_len); free(h_top);
+            if (g_cfg.dedup_p0)
+                printf("  distinct chains in this list: %u (%u HIT-DUP lines repeat a p_0 listed above)\n",
+                       drain - n_dup, n_dup);
+            mpz_clears(z_p0, z_t, z_D, NULL);
+            free(h_a_lo); free(h_a_hi); free(h_len); free(h_top); free(h_back);
         }
     }
     if (log_fp) fclose(log_fp);
@@ -7107,7 +7230,8 @@ int main(int argc, char **argv) {
     free(h_chain_hits);
     pthread_mutex_destroy(&log_mutex);
     cudaFree(d_chain_count); cudaFree(d_chain_a_lo); cudaFree(d_chain_a_hi);
-    cudaFree(d_chain_len_out); cudaFree(d_chain_top_pass); cudaFree(d_chain_root_prime);
+    cudaFree(d_chain_len_out); cudaFree(d_chain_top_pass); cudaFree(d_chain_back);
+    cudaFree(d_chain_root_prime);
     cudaFree(d_cand_total); cudaFree(d_pass_sieve); cudaFree(d_pass_top); cudaFree(d_chains_emitted);
     if (d_variant_masks) cudaFree(d_variant_masks);
     if (d_variant_skip) cudaFree(d_variant_skip);

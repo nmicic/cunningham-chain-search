@@ -41,6 +41,8 @@ The [11 March software baseline](https://github.com/nmicic/cunningham-chain-sear
 
 The public histories list my [CC16 on 3 March](https://www.pzktupel.de/CC/HCC16.php) and [CC17 on 5 March](https://www.pzktupel.de/CC/HCC17.php). Both tables now list larger starting primes. My search ended when the available GPU time ran out, after reaching CC18 and before finding a CC19.
 
+In December 2026 a second-kind CC16 search with a different method found `367957782368873752771`, a chain my earlier GPU runs had missed: the GPU engines kept only the first 64 CRT base classes, so runs below target 18 skipped some residue classes. [The fixes](src/cuda/README.md#fixes-of-december-2026-v13-v13b-v15-v15b) remove that limit; [v15 runs about 4–6% slower with them at sieve depth 18 to 20](src/cuda/README.md#speed-after-the-fixes).
+
 ## Quick Links
 
 | What | Where |
@@ -60,7 +62,7 @@ The public histories list my [CC16 on 3 March](https://www.pzktupel.de/CC/HCC16.
 ## Search Pipeline
 
 1. **Generate candidates.** For each small prime, find which remainders would make a chain term divisible by that prime. Combine the allowed remainders with the Chinese remainder theorem (CRT) and a wheel sieve.
-2. **Filter on the GPU.** The [v13 CUDA baseline](src/cuda/cc18_filter_cuda_CpC_v13.cu) tests candidates against more small primes in three stages. [v13b](src/cuda/cc18_filter_cuda_CpC_v13b.cu) covers the second kind (`2p − 1`). [v15](src/cuda/cc18_filter_cuda_CpC_v15.cu) explores faster filtering.
+2. **Filter on the GPU.** The [v13 CUDA baseline](src/cuda/cc18_filter_cuda_CpC_v13.cu) tests candidates against more small primes in three stages. [v13b](src/cuda/cc18_filter_cuda_CpC_v13b.cu) covers the second kind (`2p − 1`). [v15](src/cuda/cc18_filter_cuda_CpC_v15.cu) explores faster filtering, and [v15b](src/cuda/cc18_filter_cuda_CpC_v15b.cu) is its second-kind version. Runs below target 18 with builds before December 2026 skipped some residue classes; see [the fixes](src/cuda/README.md#fixes-of-december-2026-v13-v13b-v15-v15b).
 3. **Check survivors on the CPU.** The CPU uses GMP probable-prime tests and follows chains backward to their starting primes and forward to measure their lengths. The [standalone CPU engines](src/cpu/) include the v33 baseline and an experimental v34 based on John Armitage’s bit-vector filter.
 
 The [experimental v16 engine](src/cuda/experimental/) samples across thousands of small-prime factor patterns observed in the March dataset. The [design notes](src/cuda/experimental/DESIGN.md) explain how this changes the search for CC20 and CC21.

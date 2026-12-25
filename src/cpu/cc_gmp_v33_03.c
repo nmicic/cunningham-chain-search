@@ -48,6 +48,19 @@
  *   - FIX-22: Defensive guard for rc_num_tiles==0 in non-wide random mode
  *             (xoshiro_bounded already safe, but explicit guard for clarity).
  *
+ * FIXES (December 2026):
+ *   - FIX-23: Checkpoint saves the first tile not yet searched of the lowest
+ *             batch in flight (low-water mark), not the next unclaimed tile,
+ *             and the final checkpoint is written after the workers have
+ *             stopped. Before, a resume after Ctrl+C, a kill or a crash skipped
+ *             the unsearched part of up to one 500-tile batch per thread. A
+ *             third line records target, line depth, bits and prefix (older
+ *             builds ignore it); resuming with other values, or from a tile
+ *             outside the --bits/--prefix range, stops with FATAL.
+ *   - FIX-24: --target 6 or lower gives more than 16384 CRT base classes. The
+ *             run stopped with a misleading "No valid CRT bases found"; it now
+ *             names the class limit as the cause.
+ *
  * Build:
  *   gcc -O3 -march=native -flto -o cc_v33_03 cc_gmp_v33_03.c \
  *       -lgmp -lpthread -lm
@@ -339,6 +352,15 @@ pthread_mutex_t g_seq_lock = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t g_print_lock = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t g_log_file_lock = PTHREAD_MUTEX_INITIALIZER;
 mpz_t g_current_tile;
+/* FIX-23: checkpoint low-water mark (sequential mode). g_active[t] is set while
+ * worker t owns the batch whose first tile not yet searched is g_active_start[t].
+ * The checkpoint saves the lowest such tile, or g_current_tile when no batch is
+ * in flight, so a resume never skips a batch that was claimed but not finished.
+ * Guarded by g_seq_lock. */
+static mpz_t *g_active_start = NULL;
+static int   *g_active = NULL;
+static int    g_active_n = 0;
+static char   g_checkpoint_meta[400] = "";   /* "# target=.. line=.. bits=.. prefix=.." */
 int g_search_complete = 0;
 int g_pin_threads = 0;
 int g_pin_base_cpu = 0;
@@ -519,14 +541,25 @@ static void write_checkpoint(void) {
     snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", g_checkpoint_file);
 
     FILE* fp = fopen(tmp_path, "w");
-    if (!fp) return;
+    if (!fp) {
+        fprintf(stderr, "WARNING: cannot write checkpoint %s\n", tmp_path);
+        return;
+    }
 
+    mpz_t low;
     pthread_mutex_lock(&g_seq_lock);
-    char* tile_hex = mpz_get_str(NULL, 16, g_current_tile);
+    mpz_init_set(low, g_current_tile);
+    for (int t = 0; t < g_active_n; t++)
+        if (g_active[t] && mpz_cmp(g_active_start[t], low) < 0) mpz_set(low, g_active_start[t]);
     pthread_mutex_unlock(&g_seq_lock);
+    char* tile_hex = mpz_get_str(NULL, 16, low);
+    mpz_clear(low);
 
-    fprintf(fp, "v33\n%s\n", tile_hex);
+    /* line 1 version, line 2 resume tile (all that older builds read), line 3 run parameters */
+    fprintf(fp, "v33\n%s\n%s\n", tile_hex, g_checkpoint_meta);
     free(tile_hex);
+    fflush(fp);
+    fsync(fileno(fp));
     fclose(fp);
     rename(tmp_path, g_checkpoint_file);
 }
@@ -555,7 +588,21 @@ static int load_checkpoint(void) {
         fclose(fp);
         return 0;
     }
+    /* optional third line: parameters of the run that wrote it (absent in older checkpoints) */
+    char meta[400] = "";
+    int ch;
+    while ((ch = fgetc(fp)) == '\n' || ch == '\r') { }
+    if (ch != EOF) {
+        ungetc(ch, fp);
+        if (!fgets(meta, sizeof(meta), fp)) meta[0] = 0;
+        meta[strcspn(meta, "\r\n")] = 0;
+    }
     fclose(fp);
+    if (meta[0] && strcmp(meta, g_checkpoint_meta) != 0) {
+        fprintf(stderr, "FATAL: checkpoint %s was written by a run with other parameters\n"
+                        "  checkpoint: %s\n  this run:   %s\n", g_checkpoint_file, meta, g_checkpoint_meta);
+        exit(1);
+    }
 
     char *tile_hex = mpz_get_str(NULL, 16, g_current_tile);
     QPRINTF("RESUMED from checkpoint: tile 0x%s\n", tile_hex);
@@ -702,6 +749,12 @@ static void generate_optimized_wheels(int chain_length) {
 
     u64 temp_bases_first[16384];
     int num_first = generate_crt_bases(chain_length, KIND_FIRST, temp_bases_first, 16384);
+    if (num_first <= 0) {
+        /* FIX-24: more than 16384 classes (chain length 6 or less): say so, not "No valid CRT bases found" */
+        fprintf(stderr, "FATAL: chain length %d leaves more than 16384 CRT base classes; use --target 7 or higher\n",
+                chain_length);
+        exit(1);
+    }
 
     g_base_wheels = (BaseWheel*)malloc(num_first * sizeof(BaseWheel));
 
@@ -1789,6 +1842,10 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
             mpz_add_ui(my_tile_end, g_current_tile, cfg->tiles_per_batch * WHEEL_PERIOD);
             if (mpz_cmp(my_tile_end, g_k_range_max) > 0) mpz_set(my_tile_end, g_k_range_max);
             mpz_set(g_current_tile, my_tile_end);
+            if (cfg->thread_id < g_active_n) {
+                mpz_set(g_active_start[cfg->thread_id], my_tile_start);
+                g_active[cfg->thread_id] = 1;
+            }
             pthread_mutex_unlock(&g_seq_lock);
         }
 
@@ -2276,6 +2333,18 @@ void* __attribute__((hot)) worker_sequential(void* arg) {
         pthread_mutex_unlock(&g_results.lock);
 
         flush_thread_found_buffer(cfg);
+
+        /* FIX-23: checkpoint low-water mark: release the batch, or record where it stopped */
+        if (cfg->thread_id < g_active_n) {
+            pthread_mutex_lock(&g_seq_lock);
+            if (g_active[cfg->thread_id]) {
+                if (mpz_cmp(cfg->tile_start, my_tile_end) >= 0)
+                    g_active[cfg->thread_id] = 0;
+                else
+                    mpz_set(g_active_start[cfg->thread_id], cfg->tile_start);
+            }
+            pthread_mutex_unlock(&g_seq_lock);
+        }
 
         local_tiles = 0; local_wheel = 0; local_filter = 0;
         local_ext_filter = 0; local_primes = 0; local_chains = 0;
@@ -3060,9 +3129,22 @@ int main(int argc, char** argv) {
     mpz_fdiv_q_ui(g_current_tile, g_k_range_min, WHEEL_PERIOD);
     mpz_mul_ui(g_current_tile, g_current_tile, WHEEL_PERIOD);
 
+    snprintf(g_checkpoint_meta, sizeof(g_checkpoint_meta), "# target=%d line=%d bits=%d prefix=%s",
+             target_length, g_line_depth, target_bits, prefix_str ? prefix_str : "-");
+
     /* Resume from checkpoint if requested */
     if (resume_mode && g_checkpoint_file) {
-        load_checkpoint();
+        if (load_checkpoint()) {
+            mpz_t lo;
+            mpz_init(lo);
+            mpz_fdiv_q_ui(lo, g_k_range_min, WHEEL_PERIOD);
+            mpz_mul_ui(lo, lo, WHEEL_PERIOD);
+            if (mpz_cmp(g_current_tile, lo) < 0 || mpz_cmp(g_current_tile, g_k_range_max) > 0) {
+                fprintf(stderr, "FATAL: checkpoint tile is outside the range of --bits/--prefix of this run\n");
+                exit(1);
+            }
+            mpz_clear(lo);
+        }
     }
 
     QPRINTF("\n=== SEARCH CONFIGURATION ===\n");
@@ -3124,6 +3206,13 @@ int main(int argc, char** argv) {
     struct timeval start_time, now;
     gettimeofday(&start_time, NULL);
     g_last_checkpoint_time = start_time.tv_sec + start_time.tv_usec / 1e6;
+
+    if (g_sequential_mode) {
+        g_active = (int*)calloc((size_t)num_threads, sizeof(int));
+        g_active_start = (mpz_t*)malloc((size_t)num_threads * sizeof(mpz_t));
+        for (int i = 0; i < num_threads; i++) mpz_init(g_active_start[i]);
+        g_active_n = num_threads;
+    }
 
     for (int i = 0; i < num_threads; i++) {
         u64 batch = g_random_chunk_mode ? g_chunk_tiles :
@@ -3216,15 +3305,16 @@ int main(int argc, char** argv) {
         if (!continuous_mode && !g_sequential_mode && elapsed > 10) break;
     }
 
-    /* Final checkpoint before exit */
-    if (g_checkpoint_file && g_sequential_mode) write_checkpoint();
-
     if (!g_search_complete) shutdown_requested = 1;
 
     for (int i = 0; i < num_threads; i++) {
         pthread_join(threads[i], NULL);
         cleanup_thread_config(&configs[i]);
     }
+
+    /* FIX-23: final checkpoint after the workers stopped, so the low-water mark is the exact
+     * resume point (written before the join, it skipped the unfinished part of each batch) */
+    if (g_checkpoint_file && g_sequential_mode) write_checkpoint();
 
     QPRINTF("\n\n");
     if (g_search_complete) QPRINTF("*** SEARCH COMPLETE ***\n\n");

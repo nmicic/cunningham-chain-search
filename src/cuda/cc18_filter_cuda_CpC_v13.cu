@@ -5,6 +5,37 @@
  * =============================================================================
  * CC18 GPU Filter — C+C v13: First-Kind (2p+1), L1/L2 Cache Optimization
  *
+ * CHANGELOG (fixes, December 2026; same kernels and output format):
+ *   [FIX] Base cap. MAX_BASES was 64, but below target 18 more CRT bases
+ *         survive (target 17: 72, target 16: 108) and the rest were dropped
+ *         without a message: 8 of 72 and 44 of 108 residue classes were never
+ *         sieved. MAX_BASES is now 256; a base list that does not fit is FATAL.
+ *   [NEW] --base-skip N skips the first N bases. Re-running an old sweep with
+ *         the same --target/--depth/--bits/--prefix and --base-skip 64 covers
+ *         exactly the classes the 64-base cap left out. The checkpoint records
+ *         the base window, and a resume with a different one is refused.
+ *   [FIX] The line sieve screens term 0 (n itself) as well as terms
+ *         1..target-1, as the L2 and ext-L2 tables already did. Before, every
+ *         n with a factor in 101..863 reached the prover: about 32% fewer
+ *         survivors now (69 bits, target 16), same chains found.
+ *   [FIX] A batch that overflowed the survivor or chain-result buffer lost the
+ *         excess with only a WARNING. The buffer now grows and the batch is
+ *         run again (NOTE line), so nothing is dropped.
+ *   [FIX] The checkpoint saved the start of the batch after the one in flight,
+ *         so a hard kill skipped one batch on resume; it now saves the batch
+ *         in flight. It was saved only inside the --report block, so
+ *         --report 600 meant one save per 10 minutes; it is now saved every
+ *         60 s whatever --report is.
+ *   [FIX] --tiles N ran N/batch + 1 batches; it now covers exactly N tiles.
+ *   [FIX] CPU prove kept at most 256 log lines per worker per batch and
+ *         dropped the rest; further lines go to a growable buffer.
+ *   [NEW] --verify-root also applies the depth sieve (L2, ext-L2, line sieve)
+ *         and names the prime and the term that reject a root at this depth.
+ *   [FIX] GPU prove works on 128-bit integers. When --bits + --target - 1
+ *         reached 128 the chain follow was truncated after a WARNING and
+ *         chains were missed. Such runs now prove on the CPU (GMP), with a
+ *         NOTE line.
+ *
  * CHANGELOG (v13 over v12):
  *   [OPT] L1 cache preference: cudaFuncSetCacheConfig(PreferL1) — Blackwell only
  *         (sm_120+). On Ada (4090, sm_89) this drops occupancy 100%→83%, causing
@@ -110,8 +141,8 @@
  *
  * References:
  *   - cc18_filter_cuda_CpC_v9.cu: prefix-constrained search (base)
- *   - cc_gmp_v32_claude_03.c: mod-6 bucketed wheel algorithm
- *   - cc_gmp_v31_claude.c (historical CPU reference): filter pipeline, table init, hot path
+ *   - v32 CPU engine: mod-6 bucketed wheel algorithm
+ *   - v31 CPU engine (historical CPU reference): filter pipeline, table init, hot path
  * =============================================================================
  */
 
@@ -160,7 +191,7 @@ typedef unsigned __int128 u128;
 #define WHEEL_PRIMES_COUNT    3
 #define WHEEL_PERIOD          20677u  /* 23 * 29 * 31 */
 #define MAX_SIEVE_CHAIN_LEN   32
-#define MAX_BASES             64
+#define MAX_BASES             256  /* was 64; target 17 has 72 bases, target 16 has 108, target 12 has 252 */
 #define MAX_CHAIN             64
 #define CC18_SIEVE_LEN        18   /* Target chain length */
 
@@ -326,6 +357,47 @@ static cudaStream_t streams[2];
 /* v13: CUDA events for K1 timing (zero-overhead when not queried) */
 static cudaEvent_t k1_start_evt[2], k1_end_evt[2];
 
+/* Survivor and chain-result buffers start at MAX_SURVIVORS_PER_BATCH and
+ * MAX_CHAIN_RESULTS entries per slot. A batch that fills one is run again
+ * with a larger buffer (rerun_if_overflow in main), so a dense configuration
+ * costs one rerun instead of silently dropping candidates or chains. */
+#define MAX_BUFFER_CAP (1u << 26)
+static u32 g_surv_cap[2]  = { MAX_SURVIVORS_PER_BATCH, MAX_SURVIVORS_PER_BATCH };
+static u32 g_chain_cap[2] = { MAX_CHAIN_RESULTS, MAX_CHAIN_RESULTS };
+
+/* Doubles cap until it holds need plus 25%, so the next batches of the run,
+ * which are about as dense, fit without another rerun. */
+static u32 grown_cap(u32 cap, u32 need, const char* what) {
+    if (need > MAX_BUFFER_CAP) {
+        fprintf(stderr, "FATAL: one batch needs %u %s entries (limit %u). "
+                "Reduce --batch.\n", need, what, MAX_BUFFER_CAP);
+        exit(1);
+    }
+    u64 want = (u64)need + need / 4;
+    u64 c = cap;
+    while (c < want) c *= 2;
+    return (u32)(c < MAX_BUFFER_CAP ? c : MAX_BUFFER_CAP);
+}
+
+/* The caller has synchronized stream s; cudaFree waits for the device. */
+static void grow_survivor_buffer(int s, u32 need) {
+    u32 cap = grown_cap(g_surv_cap[s], need, "survivor");
+    CUDA_CHECK(cudaFree(d_survivors[s]));
+    CUDA_CHECK(cudaFreeHost(h_survivors[s]));
+    CUDA_CHECK(cudaMalloc(&d_survivors[s], (size_t)cap * sizeof(Survivor)));
+    CUDA_CHECK(cudaMallocHost(&h_survivors[s], (size_t)cap * sizeof(Survivor)));
+    g_surv_cap[s] = cap;
+}
+
+static void grow_chain_buffer(int s, u32 need) {
+    u32 cap = grown_cap(g_chain_cap[s], need, "chain result");
+    CUDA_CHECK(cudaFree(d_chain_results[s]));
+    CUDA_CHECK(cudaFreeHost(h_chain_results[s]));
+    CUDA_CHECK(cudaMalloc(&d_chain_results[s], (size_t)cap * sizeof(ChainResult)));
+    CUDA_CHECK(cudaMallocHost(&h_chain_results[s], (size_t)cap * sizeof(ChainResult)));
+    g_chain_cap[s] = cap;
+}
+
 /* =========================================================================
  * Host-side mirror tables
  * ========================================================================= */
@@ -406,6 +478,13 @@ static int g_coverage_mode = COVERAGE_FULL;   /* Default: full coverage */
 /* Verify-root mode (v10) */
 static const char* g_verify_root = NULL;      /* --verify-root 0xHEX */
 
+/* Base window. Builds before this fix silently kept only the first 64
+ * CRT-surviving bases. --base-skip N ignores the first N bases, so a re-run
+ * with the same --target/--depth/--bits/--prefix and --base-skip 64 sieves
+ * exactly the base classes those runs never covered (backfill). */
+static int g_base_skip = 0;
+static int g_crt_bases_surviving = 0;   /* before any window; set by generate_bases() */
+
 /* Parse binary prefix string (0b...) into u128 value and bit count.
  * Returns 0 on success, -1 on error. */
 static int parse_prefix(const char* str, u128* out_value, int* out_bits) {
@@ -452,7 +531,7 @@ static int parse_prefix(const char* str, u128* out_value, int* out_bits) {
  * narrow [tile_min, tile_max) to only tiles producing candidates
  * whose top prefix_bits bits equal prefix_value.
  *
- * Algorithm (from cc_gmp_v32_claude_03.c):
+ * Algorithm (from the v32 CPU engine):
  *   cand_min = prefix_value << (bits - prefix_bits)
  *   cand_max = ((prefix_value + 1) << (bits - prefix_bits)) - 1
  *   Clamp to [2^(bits-1), 2^bits - 1]
@@ -552,6 +631,8 @@ static int checkpoint_save(
     fprintf(fp, "target=%d\n", target_len);
     fprintf(fp, "depth=%d\n", sieve_len);
     fprintf(fp, "coverage=%s\n", g_coverage_mode == COVERAGE_FULL ? "full" : "legacy");
+    fprintf(fp, "bases=%d\n", h_num_bases);
+    fprintf(fp, "base_skip=%d\n", g_base_skip);
     fprintf(fp, "prefix=%s\n", g_use_prefix ? g_prefix_str : "none");
     fprintf(fp, "prefix_lanes=%d\n", g_prefix_lanes);
     fprintf(fp, "prefix_lane_id=%d\n", g_prefix_lane_id);
@@ -594,6 +675,7 @@ static int checkpoint_load(
     int ck_bits = 0, ck_target = 0, ck_depth = 0;
     char ck_prefix[256] = "";
     int ck_lanes = 0, ck_lane_id = 0;
+    int ck_bases = -1, ck_base_skip = 0;
     unsigned long long tile_hi = 0, tile_lo = 0;
     unsigned long long ck_tiles = 0, ck_primes = 0, ck_chains = 0;
     int ck_best = 0;
@@ -608,6 +690,8 @@ static int checkpoint_load(
         if (sscanf(line, "prefix=%255s", ck_prefix) == 1) continue;
         if (sscanf(line, "prefix_lanes=%d", &ck_lanes) == 1) continue;
         if (sscanf(line, "prefix_lane_id=%d", &ck_lane_id) == 1) continue;
+        if (sscanf(line, "bases=%d", &ck_bases) == 1) continue;
+        if (sscanf(line, "base_skip=%d", &ck_base_skip) == 1) continue;
         if (sscanf(line, "tile_hi=%llx", &tile_hi) == 1) continue;
         if (sscanf(line, "tile_lo=%llx", &tile_lo) == 1) continue;
         if (sscanf(line, "total_tiles=%llu", &ck_tiles) == 1) continue;
@@ -631,6 +715,19 @@ static int checkpoint_load(
     if (ck_depth != sieve_len) {
         fprintf(stderr, "ERROR: checkpoint depth=%d does not match current --depth %d\n",
                 ck_depth, sieve_len);
+        return -1;
+    }
+
+    /* Validate base-list compatibility. A checkpoint without a bases= line
+     * comes from a build that kept at most 64 bases. Resuming with another
+     * base list would leave the tiles before the checkpoint with different
+     * coverage than the tiles after it. */
+    if (ck_bases < 0)
+        ck_bases = g_crt_bases_surviving < 64 ? g_crt_bases_surviving : 64;
+    if (ck_base_skip != g_base_skip || ck_bases != h_num_bases) {
+        fprintf(stderr, "ERROR: checkpoint used %d bases (base_skip=%d) but this run uses %d "
+                "(base_skip=%d). Resuming would mix coverage; restart the sweep.\n",
+                ck_bases, ck_base_skip, h_num_bases, g_base_skip);
         return -1;
     }
 
@@ -835,7 +932,10 @@ static void init_filter_tables(int sieve_len) {
 
     for (int idx = 0; idx < LINE_SIEVE_COUNT; idx++) {
         u32 q = CHAIN_SCREEN_PRIMES[LINE_SIEVE_START_IDX + idx];
-        for (int pos = 1; pos < sieve_len && pos < (int)q; pos++) {
+        /* Position 0 (n itself) is screened too, as the L2 and ext-L2 tables
+         * already do. Starting at 1 let every n with a factor in 101..863
+         * through to the prover. */
+        for (int pos = 0; pos < sieve_len && pos < (int)q; pos++) {
             u64 pow2 = 1;
             for (int j = 0; j < pos; j++) pow2 = (pow2 * 2) % q;
             u64 inv2pos = mod_inverse(pow2, q);
@@ -932,12 +1032,31 @@ static void generate_bases(int chain_len) {
                 if (rmod == forbidden[j]) { valid = 0; break; }
             }
         }
-        if (valid && num_temp < 4096) {
+        if (valid) {
+            if (num_temp >= 4096) {
+                fprintf(stderr, "FATAL: more than 4096 CRT bases survive at target=%d; "
+                        "this build cannot cover them all.\n", chain_len);
+                exit(1);
+            }
             temp_bases[num_temp++] = r;
         }
     }
 
     printf("    CRT bases surviving: %d\n", num_temp);
+    g_crt_bases_surviving = num_temp;
+    if (g_base_skip < 0 || g_base_skip >= num_temp) {
+        fprintf(stderr, "ERROR: --base-skip %d leaves no bases (%d survive at target=%d)\n",
+                g_base_skip, num_temp, chain_len);
+        exit(1);
+    }
+    if (num_temp - g_base_skip > MAX_BASES) {
+        fprintf(stderr, "FATAL: %d CRT bases to cover at target=%d but MAX_BASES=%d. "
+                "Raise MAX_BASES: a truncated base list silently skips residue classes.\n",
+                num_temp - g_base_skip, chain_len, MAX_BASES);
+        exit(1);
+    }
+    if (g_base_skip > 0)
+        printf("    Base window: skipping the first %d bases (backfill mode)\n", g_base_skip);
 
     /* Mod-7 distribution diagnostics */
     {
@@ -964,7 +1083,7 @@ static void generate_bases(int chain_len) {
     /* M%6 = 5, so inv_m6 = 5 (since 5*5=25≡1 mod 6) */
     const u32 inv_m6 = 5;
 
-    for (int b = 0; b < num_temp && h_num_bases < MAX_BASES; b++) {
+    for (int b = g_base_skip; b < num_temp && h_num_bases < MAX_BASES; b++) {
         u64 base = temp_bases[b];
 
         /* Compute target_k_mod6: the k%6 bucket needed for n≡5(mod6)
@@ -1011,7 +1130,7 @@ static void generate_bases(int chain_len) {
         hb->target_k_mod6 = target_k_mod6;
 
         /* Partition wheel into 6 buckets by k_offset%6
-         * (same algorithm as cc_gmp_v32_claude_03.c lines 741-753) */
+         * (same algorithm as the v32 CPU engine) */
         for (int m = 0; m < 6; m++) hb->wheel_size_by_mod6[m] = 0;
         for (int w = 0; w < wheel_size; w++)
             hb->wheel_size_by_mod6[temp_wheel[w] % 6]++;
@@ -1467,11 +1586,13 @@ cc18_prove_kernel(
     u64 batch_tile_start_hi,
     ChainResult* chain_results,
     u32* chain_result_count,
-    u32* gpu_primes_count
+    u32* gpu_primes_count,
+    u32 survivor_cap,      /* entries in survivors[] */
+    u32 chain_cap          /* entries in chain_results[] */
 ) {
     u32 idx = blockIdx.x * blockDim.x + threadIdx.x;
     u32 num_survivors = *survivor_count_ptr;
-    if (num_survivors > MAX_SURVIVORS_PER_BATCH) num_survivors = MAX_SURVIVORS_PER_BATCH;
+    if (num_survivors > survivor_cap) num_survivors = survivor_cap;
     if (idx >= num_survivors) return;
 
     Survivor surv = survivors[idx];
@@ -1529,7 +1650,7 @@ cc18_prove_kernel(
 
     /* Emit chain result */
     u32 slot = atomicAdd(chain_result_count, 1u);
-    if (slot < MAX_CHAIN_RESULTS) {
+    if (slot < chain_cap) {
         chain_results[slot].base_idx = surv.base_idx;
         chain_results[slot].k_offset = surv.k_offset;
         chain_results[slot].tile_idx = surv.tile_idx;
@@ -1565,7 +1686,8 @@ cc18_filter_kernel(
     const u32* __restrict__ wheel_start_m6,    /* Per (base,bucket) start: [base*6+bucket] */
     const u32* __restrict__ wheel_count_m6,    /* Per (base,bucket) count: [base*6+bucket] */
     Survivor*  survivors,
-    u32*       survivor_count
+    u32*       survivor_count,
+    u32        survivor_cap        /* entries in survivors[] */
 ) {
     int sieve_len = d_sieve_len;
     int num_bases = d_num_bases;
@@ -1594,7 +1716,7 @@ cc18_filter_kernel(
         /* === PARALLEL RESIDUE COMPUTATION ===
          * 7 L2 + 7 ext + 125 line = 139 primes total.
          * Thread i computes prime i — all done in 1 cycle vs 139 serial.
-         * Codex used thread-0-only; this parallelizes across 139 threads. */
+         * An earlier version used thread 0 only; this parallelizes across 139 threads. */
 
         /* L2 residues: threads 0..6 */
         if (threadIdx.x < FILTER_PRIMES_COUNT) {
@@ -1701,7 +1823,7 @@ cc18_filter_kernel(
                 if (passed) {
                     u32 lane_prefix = (u32)__popc(pass_mask & ((1u << lane) - 1u));
                     u32 slot = warp_base + lane_prefix;
-                    if (slot < MAX_SURVIVORS_PER_BATCH) {
+                    if (slot < survivor_cap) {
                         survivors[slot].base_idx = base_idx;
                         survivors[slot].k_offset = k_offset;
                         survivors[slot].tile_idx = tile_idx;
@@ -1740,6 +1862,15 @@ static u64 g_non_roots = 0;  /* Total non-root primes found (walked backward) */
 
 #define MAX_PROVE_THREADS 64
 
+/* One buffered chain log line */
+typedef struct {
+    int chain_len;
+    char hex[256];
+    size_t nbits;
+    int is_target;
+    int is_non_root;
+} LogEntry;
+
 /* Per-worker result accumulator — merged into globals after each batch */
 typedef struct {
     u64 primes;
@@ -1747,14 +1878,9 @@ typedef struct {
     u64 non_roots;   /* Candidates where (n-1)/2 is prime (chain extends backward) */
     int best_chain;
     u64 chain_dist[MAX_CHAIN + 1];
-    /* Chain log entries — buffered to avoid lock contention during proving */
-    struct {
-        int chain_len;
-        char hex[256];
-        size_t nbits;
-        int is_target;
-        int is_non_root;
-    } log_entries[256];
+    /* Chain log entries — buffered to avoid lock contention during proving.
+     * Entries past 256 go to the worker's spill buffer (log_entry_slot). */
+    LogEntry log_entries[256];
     int log_count;
     /* Dedicated target-hit buffer — never lost to 256-entry log cap */
     struct {
@@ -1780,6 +1906,33 @@ typedef struct {
 } ProverWork;
 
 static ProverWork g_prover_work[MAX_PROVE_THREADS];
+
+/* Per-worker overflow for log entries past the 256 in ProverStats. It lives
+ * outside ProverStats, which is cleared every batch, and is emptied by the
+ * merge in prove_survivors_mt. */
+static LogEntry* g_log_spill[MAX_PROVE_THREADS];
+static int g_log_spill_count[MAX_PROVE_THREADS];
+static int g_log_spill_cap[MAX_PROVE_THREADS];
+static int g_log_spill_dropped[MAX_PROVE_THREADS];
+
+static LogEntry* log_entry_slot(ProverWork* work) {
+    ProverStats* st = &work->stats;
+    if (st->log_count < 256) return &st->log_entries[st->log_count++];
+    int t = (int)(work - g_prover_work);
+    if (g_log_spill_count[t] == g_log_spill_cap[t]) {
+        int cap = g_log_spill_cap[t] ? 2 * g_log_spill_cap[t] : 1024;
+        LogEntry* p = (LogEntry*)realloc(g_log_spill[t], (size_t)cap * sizeof(LogEntry));
+        if (!p) { g_log_spill_dropped[t]++; return NULL; }
+        g_log_spill[t] = p;
+        g_log_spill_cap[t] = cap;
+    }
+    return &g_log_spill[t][g_log_spill_count[t]++];
+}
+
+static LogEntry* log_entry_at(int t, int i) {
+    ProverStats* st = &g_prover_work[t].stats;
+    return i < st->log_count ? &st->log_entries[i] : &g_log_spill[t][i - st->log_count];
+}
 static pthread_t  g_prover_threads[MAX_PROVE_THREADS];
 static int        g_num_prove_threads = 16;
 static int        g_prover_pool_started = 0;
@@ -1845,7 +1998,7 @@ static void* prover_worker(void* arg) {
              * If (n-1)/2 is prime, n is NOT a root — the chain extends
              * backward. We follow it back to the true root, then follow
              * forward from there to measure the FULL chain length.
-             * This matches the historical CPU reference (cc_gmp_v31_claude.c) behavior. */
+             * This matches the historical v31 CPU reference. */
             int is_root = 1;
             mpz_set(root, n);
             mpz_sub_ui(pred, n, 1);
@@ -1887,15 +2040,15 @@ static void* prover_worker(void* arg) {
                 work->stats.best_chain = chain_len;
 
             /* Buffer log entry for chains >= threshold */
+            LogEntry* le = NULL;
             if ((chain_len >= work->log_threshold || chain_len >= work->target_len)
-                && work->stats.log_count < 256) {
-                int idx = work->stats.log_count++;
-                work->stats.log_entries[idx].chain_len = chain_len;
+                && (le = log_entry_slot(work)) != NULL) {
+                le->chain_len = chain_len;
                 /* Log the TRUE ROOT, not the found member */
-                gmp_snprintf(work->stats.log_entries[idx].hex, 256, "0x%ZX", root);
-                work->stats.log_entries[idx].nbits = mpz_sizeinbase(root, 2);
-                work->stats.log_entries[idx].is_target = (chain_len >= work->target_len);
-                work->stats.log_entries[idx].is_non_root = !is_root;
+                gmp_snprintf(le->hex, 256, "0x%ZX", root);
+                le->nbits = mpz_sizeinbase(root, 2);
+                le->is_target = (chain_len >= work->target_len);
+                le->is_non_root = !is_root;
             }
 
             /* Target hits go to dedicated buffer (never lost to log cap) */
@@ -2012,25 +2165,27 @@ static void prove_survivors_mt(
         for (int c = 0; c <= MAX_CHAIN; c++)
             g_chain_dist[c] += st->chain_dist[c];
 
-        /* Print buffered log entries */
-        for (int i = 0; i < st->log_count; i++) {
-            int cl = st->log_entries[i].chain_len;
-            const char* nr_tag = st->log_entries[i].is_non_root ? " [NON-ROOT]" : "";
-            if (st->log_entries[i].is_target) {
+        /* Print buffered log entries (fixed buffer, then spill) */
+        int n_logged = st->log_count + g_log_spill_count[t];
+        for (int i = 0; i < n_logged; i++) {
+            const LogEntry* le = log_entry_at(t, i);
+            int cl = le->chain_len;
+            const char* nr_tag = le->is_non_root ? " [NON-ROOT]" : "";
+            if (le->is_target) {
                 printf("\n  !!!! CC%d TARGET HIT: %s (%zu bits)%s !!!!\n",
-                       cl, st->log_entries[i].hex, st->log_entries[i].nbits, nr_tag);
+                       cl, le->hex, le->nbits, nr_tag);
             } else if (cl > *best_chain_len - 1) {
                 printf("\n  *** CC%d: %s%s (%zu bits) ***\n",
-                       cl, st->log_entries[i].hex, nr_tag, st->log_entries[i].nbits);
+                       cl, le->hex, nr_tag, le->nbits);
             } else {
                 printf("  CC%d: %s%s (%zu bits)\n",
-                       cl, st->log_entries[i].hex, nr_tag, st->log_entries[i].nbits);
+                       cl, le->hex, nr_tag, le->nbits);
             }
             if (output_fp) {
                 fprintf(output_fp, "%s%sCC%d %s %zu\n",
-                        st->log_entries[i].is_target ? "TARGET " : "",
-                        st->log_entries[i].is_non_root ? "NON-ROOT " : "",
-                        cl, st->log_entries[i].hex, st->log_entries[i].nbits);
+                        le->is_target ? "TARGET " : "",
+                        le->is_non_root ? "NON-ROOT " : "",
+                        cl, le->hex, le->nbits);
                 fflush(output_fp);
             }
         }
@@ -2040,10 +2195,11 @@ static void prove_survivors_mt(
         for (int i = 0; i < st->target_count; i++) {
             /* Check if this target was already in log_entries */
             int already_logged = 0;
-            for (int j = 0; j < st->log_count && !already_logged; j++) {
-                if (st->log_entries[j].is_target &&
-                    st->log_entries[j].chain_len == st->target_entries[i].chain_len &&
-                    strcmp(st->log_entries[j].hex, st->target_entries[i].hex) == 0)
+            for (int j = 0; j < n_logged && !already_logged; j++) {
+                const LogEntry* le = log_entry_at(t, j);
+                if (le->is_target &&
+                    le->chain_len == st->target_entries[i].chain_len &&
+                    strcmp(le->hex, st->target_entries[i].hex) == 0)
                     already_logged = 1;
             }
             if (!already_logged) {
@@ -2056,6 +2212,13 @@ static void prove_survivors_mt(
                     fflush(output_fp);
                 }
             }
+        }
+
+        g_log_spill_count[t] = 0;
+        if (g_log_spill_dropped[t] > 0) {
+            fprintf(stderr, "\n  WARNING: worker %d could not buffer %d log line(s) "
+                    "(out of memory)\n", t, g_log_spill_dropped[t]);
+            g_log_spill_dropped[t] = 0;
         }
 
         /* Warn if any worker's target reserve overflowed */
@@ -2075,6 +2238,7 @@ static void prove_survivors_mt(
  * ========================================================================= */
 
 static int run_self_test(void) {
+    g_base_skip = 0;  /* self-test always uses the full base list */
     printf("\n=== CC18 C+C v13 Self-Test ===\n\n");
     int passed = 0, failed = 0;
 
@@ -2918,7 +3082,7 @@ static int run_self_test(void) {
  * it's reachable by the current base/wheel generation (v10).
  * ========================================================================= */
 
-static void verify_root(const char* hex_str) {
+static void verify_root(const char* hex_str, int sieve_len) {
     printf("\n  === Verify Root: %s ===\n", hex_str);
 
     /* Parse hex string — accept with or without 0x prefix */
@@ -3007,8 +3171,47 @@ static void verify_root(const char* hex_str) {
         }
 
         if (in_wheel) {
-            printf("    RESULT: k_offset=%u found in bucket %u — ROOT IS REACHABLE\n",
-                   k_offset, valid_bucket);
+            /* The kernel then screens with the depth tables built for
+             * sieve_len: L2 (37..61), ext-L2 (67..97), line sieve (101..863). */
+            u32 kq = 0;
+            const char* stage = "";
+            for (int i = 0; i < FILTER_PRIMES_COUNT && !kq; i++) {
+                u32 r = (u32)mpz_fdiv_ui(n_mpz, FILTER_PRIMES[i]);
+                if ((h_filter_mask_first[i][sieve_len] >> r) & 1ULL) {
+                    kq = FILTER_PRIMES[i]; stage = "L2";
+                }
+            }
+            for (int i = 0; i < EXT_FILTER_PRIMES_COUNT && !kq; i++) {
+                u32 r = (u32)mpz_fdiv_ui(n_mpz, EXT_FILTER_PRIMES[i]);
+                if (h_ext_filter_first[i][sieve_len][r]) {
+                    kq = EXT_FILTER_PRIMES[i]; stage = "ext-L2";
+                }
+            }
+            for (int i = 0; i < LINE_SIEVE_COUNT && !kq; i++) {
+                u32 q = CHAIN_SCREEN_PRIMES[LINE_SIEVE_START_IDX + i];
+                u32 r = (u32)mpz_fdiv_ui(n_mpz, q);
+                if (h_line_kill_first[i][r]) {
+                    kq = q; stage = "line sieve";
+                }
+            }
+            if (kq) {
+                /* Which term (n is term 1, then 2p+1) the prime divides */
+                int term = 0;
+                mpz_t t;
+                mpz_init_set(t, n_mpz);
+                for (int pos = 0; pos < sieve_len; pos++) {
+                    if (mpz_fdiv_ui(t, kq) == 0) { term = pos + 1; break; }
+                    mpz_mul_2exp(t, t, 1);
+                    mpz_add_ui(t, t, 1);
+                }
+                mpz_clear(t);
+                printf("    RESULT: k_offset=%u is in bucket %u, but the %s stage at depth %d "
+                       "rejects it: %u divides term %d — NOT REACHABLE at this depth\n",
+                       k_offset, valid_bucket, stage, sieve_len, kq, term);
+            } else {
+                printf("    RESULT: k_offset=%u found in bucket %u and passes the depth-%d "
+                       "sieve — ROOT IS REACHABLE\n", k_offset, valid_bucket, sieve_len);
+            }
         } else if (k_mod6 == valid_bucket) {
             printf("    RESULT: k_offset=%u has correct mod6=%u but NOT in wheel "
                    "(killed by wheel primes 23/29/31)\n", k_offset, valid_bucket);
@@ -3134,6 +3337,7 @@ int main(int argc, char** argv) {
             }
         }
         else if (!strcmp(argv[i], "--verify-root") && i + 1 < argc) g_verify_root = argv[++i];
+        else if (!strcmp(argv[i], "--base-skip") && i + 1 < argc) g_base_skip = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--test")) { return run_self_test(); }
         else if (!strcmp(argv[i], "--continuous")) { /* accepted for compat, default */ }
         else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
@@ -3157,6 +3361,7 @@ int main(int argc, char** argv) {
             printf("\n  Coverage options (v10):\n");
             printf("  --coverage MODE    'full' (all bases, default) or 'legacy' (r%%6==5 only)\n");
             printf("  --verify-root HEX  Decompose hex root into (base,k,tile), check reachability\n");
+            printf("  --base-skip N      Skip the first N CRT bases (64 = backfill only what the old 64-base cap missed)\n");
             printf("\n  Prefix options (v9):\n");
             printf("  --prefix 0b...     Binary prefix for candidate high bits\n");
             printf("  --prefix-mode M    Search mode: sequential or random (default: inherit)\n");
@@ -3230,10 +3435,21 @@ int main(int argc, char** argv) {
     if (g_num_prove_threads < 1) g_num_prove_threads = 1;
     if (g_num_prove_threads > MAX_PROVE_THREADS) g_num_prove_threads = MAX_PROVE_THREADS;
 
+    /* GPU prove works on 128-bit integers. When the last chain member can
+     * reach 2^128 the GPU chain follow is truncated and chains are missed,
+     * so prove on the CPU (GMP) instead. */
+    if (!cpu_prove && bits + target_len - 1 >= 128) {
+        fprintf(stderr, "NOTE: --bits %d with --target %d needs chain members up to %d bits,\n"
+                "  more than GPU prove handles (127); proving on the CPU with %d threads\n"
+                "  (set the count with --prove-threads N).\n",
+                bits, target_len, bits + target_len - 1, g_num_prove_threads);
+        cpu_prove = 1;
+    }
+
     /* Clamp --depth to valid range [1, min(target_len, MAX_SIEVE_CHAIN_LEN)].
-     * The historical CPU reference (cc_gmp_v31_claude.c:2542) clamps to target-1.
+     * The historical v31 CPU reference clamps to target-1.
      * With the v8 line-sieve fix (pos < sieve_len), sieve_len == target_len
-     * checks positions 1..target-1, which is correct. But sieve_len > target
+     * checks positions 0..target-1, which is correct. But sieve_len > target
      * would over-filter (rejecting chains beyond target length). */
     if (sieve_len < 1) {
         fprintf(stderr, "WARNING: --depth %d clamped to 1\n", sieve_len);
@@ -3269,9 +3485,8 @@ int main(int argc, char** argv) {
     printf("  CC18 GPU Filter — C+C v13: L1/L2 Cache Optimization\n");
     printf("  Target: CC%d, %d-bit, line-depth=%d, log>=CC%d, gpu=%d/%d\n",
            target_len, bits, sieve_len, log_threshold, gpu_id, device_count);
-    printf("  Coverage: %s (%d bases)\n",
-           g_coverage_mode == COVERAGE_FULL ? "FULL (all CRT bases)" : "LEGACY (r%%6==5 only)",
-           h_num_bases);
+    printf("  Coverage: %s\n",
+           g_coverage_mode == COVERAGE_FULL ? "FULL (all CRT bases)" : "LEGACY (r%%6==5 only)");
     printf("  Prove mode: %s\n", cpu_prove ? "CPU (persistent pool)" : "GPU (20-witness MR)");
     if (cpu_prove) printf("  Prove threads: %d\n", g_num_prove_threads);
     if (max_time > 0) printf("  Time limit: %d seconds\n", max_time);
@@ -3288,13 +3503,6 @@ int main(int argc, char** argv) {
     if (g_checkpoint_file) printf("  Checkpoint: %s\n", g_checkpoint_file);
     if (g_resume_file) printf("  Resume from: %s\n", g_resume_file);
 
-    /* Warn if GPU prove chain-follow could overflow u128 */
-    if (!cpu_prove && bits + target_len - 1 >= 128) {
-        fprintf(stderr, "\nWARNING: GPU prove mode at %d-bit with CC%d target requires\n"
-                "  chain elements up to %d bits, which overflows gpu_u128 (128-bit).\n"
-                "  Chain follow will be TRUNCATED. Use --prove-threads N for correctness.\n\n",
-                bits, target_len, bits + target_len - 1);
-    }
     printf("================================================================\n\n");
 
     /* Get GPU info */
@@ -3333,7 +3541,7 @@ int main(int argc, char** argv) {
 
     /* Run verify-root if requested (runs after bases are generated, before GPU) */
     if (g_verify_root) {
-        verify_root(g_verify_root);
+        verify_root(g_verify_root, sieve_len);
         /* Clean up bases and exit — verify-root is a standalone diagnostic */
         for (int b = 0; b < h_num_bases; b++)
             for (int m = 0; m < 6; m++)
@@ -3460,6 +3668,7 @@ int main(int argc, char** argv) {
             fprintf(output_fp, "# CC18 GPU Filter v13 — target=%d bits=%d depth=%d log>=%d",
                     target_len, bits, sieve_len, log_threshold);
             if (g_use_prefix) fprintf(output_fp, " prefix=%s", g_prefix_str);
+            fprintf(output_fp, " bases=%d base_skip=%d", h_num_bases, g_base_skip);
             fprintf(output_fp, "\n");
             fprintf(output_fp, "# Started: %ld\n", (long)time(NULL));
             fflush(output_fp);
@@ -3510,7 +3719,7 @@ int main(int argc, char** argv) {
      *
      * If --prefix is set, narrow [tile_min, tile_max) to the subset of tiles
      * that produce candidates whose top prefix_bits match prefix_value.
-     * Algorithm from cc_gmp_v32_claude_03.c.
+     * Algorithm from the v32 CPU engine.
      * ===================================================================== */
     if (g_use_prefix) {
         u128 pref_tile_min, pref_tile_max;
@@ -3706,7 +3915,7 @@ int main(int argc, char** argv) {
      * GPU timeline:  [kernel 0][kernel 1][kernel 0][kernel 1]...
      * CPU timeline:       [prove 0]  [prove 1]  [prove 0]...
      * ===================================================================== */
-    u64 batches_done = 0;
+    u64 tiles_launched = 0;        /* for --tiles: one batch is always in flight */
     int cur = 0;                   /* Current GPU buffer index (0 or 1) */
     int prev_valid = 0;            /* Is there a previous batch to prove? */
     u128 prev_tile_start = 0;      /* Tile start of previous batch */
@@ -3716,8 +3925,93 @@ int main(int argc, char** argv) {
     double total_k1_ms = 0;        /* Total K1 filter kernel time (GPU-side) */
     double total_prove_ms = 0;     /* Total CPU prove time (wall-clock) */
 
+    /* Kernel launches for one batch on streams[s]. The batch's residue tables
+     * must already be in d_batch_*[s]. Also used by rerun_if_overflow. */
+    auto launch_kernels = [&](int s, u128 tile_start, u32 nb) {
+        /* Async reset survivor count */
+        *h_survivor_count[s] = 0;
+        CUDA_CHECK(cudaMemcpyAsync(d_survivor_count[s], h_survivor_count[s],
+                                    sizeof(u32), cudaMemcpyHostToDevice, streams[s]));
+
+        /* Launch Kernel 1 (filter) on streams[s] — bracketed by timing events */
+        u32 tile_start_mod6 = (u32)(tile_start % 6);
+        CUDA_CHECK(cudaEventRecord(k1_start_evt[s], streams[s]));
+        cc18_filter_kernel<<<num_blocks, THREADS_PER_BLOCK, 0, streams[s]>>>(
+            nb,
+            tile_start_mod6,
+            d_kmod_filter, d_kmod_ext_filter, d_kM_mod_line,
+            d_ext_filter_first, d_line_kill_first,
+            d_batch_l2[s], d_batch_ext[s], d_batch_line[s],
+            d_wheel_offsets, d_wheel_start_m6, d_wheel_count_m6,
+            d_survivors[s], d_survivor_count[s], g_surv_cap[s]
+        );
+        CUDA_CHECK(cudaEventRecord(k1_end_evt[s], streams[s]));
+
+        if (cpu_prove) {
+            CUDA_CHECK(cudaMemcpyAsync(h_survivor_count[s], d_survivor_count[s],
+                                        sizeof(u32), cudaMemcpyDeviceToHost, streams[s]));
+            return;
+        }
+
+        /* GPU prove: K2 reads the survivor count from device memory.
+         * Reset chain result count + primes count on streams[s]. */
+        CUDA_CHECK(cudaMemsetAsync(d_chain_result_count[s], 0, sizeof(u32), streams[s]));
+        CUDA_CHECK(cudaMemsetAsync(d_gpu_primes_count[s], 0, sizeof(u32), streams[s]));
+
+        /* Launch Kernel 2 (prove) — fixed grid, self-limits via *d_survivor_count */
+        u64 ts_lo = (u64)(tile_start & 0xFFFFFFFFFFFFFFFFULL);
+        u64 ts_hi = (u64)(tile_start >> 64);
+        int prove_blocks = (int)((g_surv_cap[s] + 255) / 256);
+
+        cc18_prove_kernel<<<prove_blocks, 256, 0, streams[s]>>>(
+            d_survivors[s], d_survivor_count[s],
+            ts_lo, ts_hi,
+            d_chain_results[s], d_chain_result_count[s],
+            d_gpu_primes_count[s],
+            g_surv_cap[s], g_chain_cap[s]
+        );
+
+        /* Async D2H: counts first, then the whole chain-result buffer, which
+         * saves a sync (64K x 16 B = 1 MB at the initial capacity). */
+        CUDA_CHECK(cudaMemcpyAsync(h_survivor_count[s], d_survivor_count[s],
+                                    sizeof(u32), cudaMemcpyDeviceToHost, streams[s]));
+        CUDA_CHECK(cudaMemcpyAsync(h_chain_result_count[s], d_chain_result_count[s],
+                                    sizeof(u32), cudaMemcpyDeviceToHost, streams[s]));
+        CUDA_CHECK(cudaMemcpyAsync(h_gpu_primes_count[s], d_gpu_primes_count[s],
+                                    sizeof(u32), cudaMemcpyDeviceToHost, streams[s]));
+        CUDA_CHECK(cudaMemcpyAsync(h_chain_results[s], d_chain_results[s],
+                                    (size_t)g_chain_cap[s] * sizeof(ChainResult),
+                                    cudaMemcpyDeviceToHost, streams[s]));
+    };
+
+    /* A batch whose survivors or chain results overflowed their buffers is
+     * run again with larger buffers, so nothing is dropped. Its residue
+     * tables are still in d_batch_*[s]: slot s is not launched again until
+     * this batch has been processed. Stream s must be synchronized. */
+    auto rerun_if_overflow = [&](int s, u128 tile_start, u32 nb) {
+        for (;;) {
+            u32 ns = *h_survivor_count[s];
+            u32 nc = cpu_prove ? 0 : *h_chain_result_count[s];
+            if (ns <= g_surv_cap[s] && nc <= g_chain_cap[s]) return;
+            if (ns > g_surv_cap[s]) grow_survivor_buffer(s, ns);
+            if (nc > g_chain_cap[s]) grow_chain_buffer(s, nc);
+            if (cpu_prove)
+                fprintf(stderr, "NOTE: batch overflowed (%u survivors); survivor buffer "
+                        "now holds %u, rerunning it.\n", ns, g_surv_cap[s]);
+            else
+                fprintf(stderr, "NOTE: batch overflowed (%u survivors, %u chain results); "
+                        "buffers now hold %u / %u, rerunning it.\n",
+                        ns, nc, g_surv_cap[s], g_chain_cap[s]);
+            launch_kernels(s, tile_start, nb);
+            CUDA_CHECK(cudaStreamSynchronize(streams[s]));
+            float k1_ms = 0;
+            cudaEventElapsedTime(&k1_ms, k1_start_evt[s], k1_end_evt[s]);
+            total_k1_ms += k1_ms;
+        }
+    };
+
     while (!g_shutdown) {
-        if (tile_count > 0 && batches_done * batch_tiles >= tile_count) break;
+        if (tile_count > 0 && tiles_launched >= tile_count) break;
 
         /* --time graceful stop */
         if (max_time > 0) {
@@ -3746,6 +4040,8 @@ int main(int argc, char** argv) {
         u32 this_batch = batch_tiles;
         if (current_tile_128 + this_batch > tile_max_128)
             this_batch = (u32)(tile_max_128 - current_tile_128);
+        if (tile_count > 0 && tiles_launched + this_batch > tile_count)
+            this_batch = (u32)(tile_count - tiles_launched);
         if (this_batch == 0) {
             if (!random_mode && g_use_prefix) {
                 /* Sequential prefix sweep complete — every tile visited once.
@@ -3776,59 +4072,9 @@ int main(int argc, char** argv) {
                                     h_num_bases * LINE_SIEVE_COUNT * sizeof(u16),
                                     cudaMemcpyHostToDevice, streams[cur]));
 
-        /* Async reset survivor count */
-        *h_survivor_count[cur] = 0;
-        CUDA_CHECK(cudaMemcpyAsync(d_survivor_count[cur], h_survivor_count[cur],
-                                    sizeof(u32), cudaMemcpyHostToDevice, streams[cur]));
-
-        /* Launch Kernel 1 (filter) on streams[cur] — bracketed by timing events */
-        u32 tile_start_mod6 = (u32)(current_tile_128 % 6);
-        CUDA_CHECK(cudaEventRecord(k1_start_evt[cur], streams[cur]));
-        cc18_filter_kernel<<<num_blocks, THREADS_PER_BLOCK, 0, streams[cur]>>>(
-            this_batch,
-            tile_start_mod6,
-            d_kmod_filter, d_kmod_ext_filter, d_kM_mod_line,
-            d_ext_filter_first, d_line_kill_first,
-            d_batch_l2[cur], d_batch_ext[cur], d_batch_line[cur],
-            d_wheel_offsets, d_wheel_start_m6, d_wheel_count_m6,
-            d_survivors[cur], d_survivor_count[cur]
-        );
-        CUDA_CHECK(cudaEventRecord(k1_end_evt[cur], streams[cur]));
+        launch_kernels(cur, current_tile_128, this_batch);
 
         if (!cpu_prove) {
-            /* === GPU PROVE PATH: K2 reads survivor count from device memory === */
-
-            /* Reset chain result count + primes count on stream[cur] */
-            CUDA_CHECK(cudaMemsetAsync(d_chain_result_count[cur], 0, sizeof(u32), streams[cur]));
-            CUDA_CHECK(cudaMemsetAsync(d_gpu_primes_count[cur], 0, sizeof(u32), streams[cur]));
-
-            /* Launch Kernel 2 (prove) — fixed grid, self-limits via *d_survivor_count */
-            u64 ts_lo = (u64)(current_tile_128 & 0xFFFFFFFFFFFFFFFFULL);
-            u64 ts_hi = (u64)(current_tile_128 >> 64);
-            int prove_blocks = (MAX_SURVIVORS_PER_BATCH + 255) / 256;
-
-            cc18_prove_kernel<<<prove_blocks, 256, 0, streams[cur]>>>(
-                d_survivors[cur], d_survivor_count[cur],
-                ts_lo, ts_hi,
-                d_chain_results[cur], d_chain_result_count[cur],
-                d_gpu_primes_count[cur]
-            );
-
-            /* Async D2H: counts first, then chain results.
-             * We transfer up to MAX_CHAIN_RESULTS but the actual count is
-             * typically small (tens of chains per batch). A smarter approach
-             * would transfer only the actual count, but that requires an
-             * extra sync. For now we cap at 64K × 16B = 1 MB — trivial. */
-            CUDA_CHECK(cudaMemcpyAsync(h_survivor_count[cur], d_survivor_count[cur],
-                                        sizeof(u32), cudaMemcpyDeviceToHost, streams[cur]));
-            CUDA_CHECK(cudaMemcpyAsync(h_chain_result_count[cur], d_chain_result_count[cur],
-                                        sizeof(u32), cudaMemcpyDeviceToHost, streams[cur]));
-            CUDA_CHECK(cudaMemcpyAsync(h_gpu_primes_count[cur], d_gpu_primes_count[cur],
-                                        sizeof(u32), cudaMemcpyDeviceToHost, streams[cur]));
-            CUDA_CHECK(cudaMemcpyAsync(h_chain_results[cur], d_chain_results[cur],
-                                        MAX_CHAIN_RESULTS * sizeof(ChainResult),
-                                        cudaMemcpyDeviceToHost, streams[cur]));
-
             /* === Process prev batch's chain results while cur runs === */
             if (prev_valid) {
                 int prev = 1 - cur;
@@ -3841,26 +4087,11 @@ int main(int argc, char** argv) {
                     total_k1_ms += k1_ms;
                 }
 
-                u32 num_survivors_raw = *h_survivor_count[prev];
-                u32 num_survivors = num_survivors_raw;
-                if (num_survivors > MAX_SURVIVORS_PER_BATCH) {
-                    fprintf(stderr, "WARNING: survivor buffer overflow! %u survivors, "
-                            "cap %d. %u candidates LOST. Reduce --batch.\n",
-                            num_survivors_raw, MAX_SURVIVORS_PER_BATCH,
-                            num_survivors_raw - MAX_SURVIVORS_PER_BATCH);
-                    num_survivors = MAX_SURVIVORS_PER_BATCH;
-                }
+                rerun_if_overflow(prev, prev_tile_start, prev_batch_size);
+                u32 num_survivors = *h_survivor_count[prev];
                 total_primes += *h_gpu_primes_count[prev];
 
-                u32 num_chains_raw = *h_chain_result_count[prev];
-                u32 num_chains = num_chains_raw;
-                if (num_chains > MAX_CHAIN_RESULTS) {
-                    fprintf(stderr, "WARNING: chain result buffer overflow! %u chains, "
-                            "cap %d. %u chains LOST.\n",
-                            num_chains_raw, MAX_CHAIN_RESULTS,
-                            num_chains_raw - MAX_CHAIN_RESULTS);
-                    num_chains = MAX_CHAIN_RESULTS;
-                }
+                u32 num_chains = *h_chain_result_count[prev];
 
                 for (u32 c = 0; c < num_chains; c++) {
                     int cl = h_chain_results[prev][c].chain_len;
@@ -3902,13 +4133,9 @@ int main(int argc, char** argv) {
 
                 total_tiles += prev_batch_size;
                 total_survivors += num_survivors;
-                batches_done++;
             }
         } else {
             /* === CPU PROVE PATH (v4 fallback) === */
-            CUDA_CHECK(cudaMemcpyAsync(h_survivor_count[cur], d_survivor_count[cur],
-                                        sizeof(u32), cudaMemcpyDeviceToHost, streams[cur]));
-
             if (prev_valid) {
                 int prev = 1 - cur;
                 CUDA_CHECK(cudaStreamSynchronize(streams[prev]));
@@ -3920,15 +4147,8 @@ int main(int argc, char** argv) {
                     total_k1_ms += k1_ms;
                 }
 
-                u32 num_survivors_raw = *h_survivor_count[prev];
-                u32 num_survivors = num_survivors_raw;
-                if (num_survivors > MAX_SURVIVORS_PER_BATCH) {
-                    fprintf(stderr, "WARNING: survivor buffer overflow! %u survivors, "
-                            "cap %d. %u candidates LOST. Reduce --batch.\n",
-                            num_survivors_raw, MAX_SURVIVORS_PER_BATCH,
-                            num_survivors_raw - MAX_SURVIVORS_PER_BATCH);
-                    num_survivors = MAX_SURVIVORS_PER_BATCH;
-                }
+                rerun_if_overflow(prev, prev_tile_start, prev_batch_size);
+                u32 num_survivors = *h_survivor_count[prev];
 
                 if (num_survivors > 0) {
                     CUDA_CHECK(cudaMemcpyAsync(h_survivors[prev], d_survivors[prev],
@@ -3948,13 +4168,13 @@ int main(int argc, char** argv) {
 
                 total_tiles += prev_batch_size;
                 total_survivors += num_survivors;
-                batches_done++;
             }
         }
 
         /* === SAVE cur info for next iteration's proving === */
         prev_tile_start = current_tile_128;
         prev_batch_size = this_batch;
+        tiles_launched += this_batch;
         prev_valid = 1;
 
         /* Swap buffers */
@@ -4038,20 +4258,25 @@ int main(int argc, char** argv) {
             printf("\n");
 
             tv_last_report = tv_now;
+        }
 
-            /* Periodic checkpoint save */
-            if (g_checkpoint_file) {
-                static double last_checkpoint_time = 0;
-                if (elapsed_total - last_checkpoint_time >= g_checkpoint_interval) {
-                    if (checkpoint_save(g_checkpoint_file, bits, target_len, sieve_len,
-                                       current_tile_128,
-                                       total_tiles, total_primes, total_chains, best_chain) == 0) {
-                        /* Checkpoint saved silently (every 60s by default) */
-                    } else {
-                        fprintf(stderr, "WARNING: checkpoint save failed\n");
-                    }
-                    last_checkpoint_time = elapsed_total;
-                }
+        /* Periodic checkpoint save, every g_checkpoint_interval seconds
+         * whatever --report is. The batch launched last is not processed
+         * yet: save its start, so a hard kill loses no tiles. A resume
+         * starts at that batch; chains logged after this save are logged
+         * again (the output file is opened for append). */
+        if (g_checkpoint_file) {
+            static double last_checkpoint_time = 0;
+            double elapsed_ck = (tv_now.tv_sec - tv_start.tv_sec) +
+                                (tv_now.tv_usec - tv_start.tv_usec) / 1e6;
+            if (elapsed_ck - last_checkpoint_time >= g_checkpoint_interval) {
+                u128 ck_tile = (prev_valid && !random_mode) ? prev_tile_start
+                                                            : current_tile_128;
+                if (checkpoint_save(g_checkpoint_file, bits, target_len, sieve_len,
+                                   ck_tile,
+                                   total_tiles, total_primes, total_chains, best_chain) != 0)
+                    fprintf(stderr, "WARNING: checkpoint save failed\n");
+                last_checkpoint_time = elapsed_ck;
             }
         }
     }
@@ -4068,28 +4293,13 @@ int main(int argc, char** argv) {
             total_k1_ms += k1_ms;
         }
 
-        u32 num_survivors_raw = *h_survivor_count[prev];
-        u32 num_survivors = num_survivors_raw;
-        if (num_survivors > MAX_SURVIVORS_PER_BATCH) {
-            fprintf(stderr, "WARNING: drain batch survivor overflow! %u survivors, "
-                    "cap %d. %u candidates LOST.\n",
-                    num_survivors_raw, MAX_SURVIVORS_PER_BATCH,
-                    num_survivors_raw - MAX_SURVIVORS_PER_BATCH);
-            num_survivors = MAX_SURVIVORS_PER_BATCH;
-        }
+        rerun_if_overflow(prev, prev_tile_start, prev_batch_size);
+        u32 num_survivors = *h_survivor_count[prev];
 
         if (!cpu_prove) {
             /* GPU prove path — chain results already transferred */
             total_primes += *h_gpu_primes_count[prev];
-            u32 num_chains_raw = *h_chain_result_count[prev];
-            u32 num_chains = num_chains_raw;
-            if (num_chains > MAX_CHAIN_RESULTS) {
-                fprintf(stderr, "WARNING: drain batch chain result overflow! %u chains, "
-                        "cap %d. %u chains LOST.\n",
-                        num_chains_raw, MAX_CHAIN_RESULTS,
-                        num_chains_raw - MAX_CHAIN_RESULTS);
-                num_chains = MAX_CHAIN_RESULTS;
-            }
+            u32 num_chains = *h_chain_result_count[prev];
 
             for (u32 c = 0; c < num_chains; c++) {
                 int cl = h_chain_results[prev][c].chain_len;
@@ -4147,7 +4357,6 @@ int main(int argc, char** argv) {
         }
         total_tiles += prev_batch_size;
         total_survivors += num_survivors;
-        batches_done++;
     }
 
     /* Final report */

@@ -171,12 +171,16 @@ Some later or alternate optimizations were explored separately. One example is a
 
 Another later branch is the experimental throughput-focused `cc18_filter_cuda_CpC_v15.cu`. It keeps the same three-stage filter structure, but changes the hot path with more cache-friendly data layouts: interleaved `kmod` tables for the L2 and ext-L2 stages, constant-memory ext-L2 bitmasks, packed line-sieve kill masks, and cooperative per-prime residue setup inside the filter kernel. On Blackwell / RTX 5090 hardware, this branch has reached roughly `96-98 B candidates/sec` in some CC19-style runs, but it should still be treated as an optimization track rather than the published reference baseline.
 
+`cc18_filter_cuda_CpC_v15b.cu` is v15 retargeted to second-kind chains (`p → 2p − 1`), with the same changes that turn v13 into v13b.
+
+The four engines were fixed in December 2026 (see [`src/cuda/README.md`](../src/cuda/README.md#fixes-of-december-2026-v13-v13b-v15-v15b)). The main fix: with more than 64 CRT bases, which happens below target 18 (target 17 has 72, target 16 has 108), earlier builds sieved only the first 64. Runs at target 18 and above have 36 bases and were not affected by it; the other fixes there (buffer overflow, checkpoint, GPU prove width) can recover chains at any target. The fixes make v15 about 4–6% slower at sieve depth 18 to 20 and leave it about as fast at depth 16 ([measurements](../src/cuda/README.md#speed-after-the-fixes)).
+
 ## Performance
 
 | Metric | Value |
 |--------|-------|
 | GPU throughput | 57-65 B candidates/sec |
-| Experimental v15 throughput | ~96-98 B candidates/sec on RTX 5090 in some CC19-style runs |
+| Experimental v15 throughput | About 97, 105 and 112 B candidates/sec on RTX 5090 at depth 18, 19 and 20 before the December 2026 fixes; 93, 100 and 105 after |
 | GPU survivor rate | 0.0012% |
 | GPU rejection rate | 99.9988% |
 | Primary search band | 89-91 bit |

@@ -189,6 +189,9 @@ HIT seed=q_iter_v18_top10_s1 len=12 pool=[2*3*5*11*13*19, 2*3^2*5*11*13*19, ...]
 | `A=` | the `Q` value (in hex) that produced this hit |
 | `p_0=` | the chain root in hex. The chain is `p_0, 2·p_0+1, 4·p_0+3, ...` |
 
+When `Q` meets a chain after its first term, `p_0` is still the first
+term and `len` the full length; `A` is then the `Q` of the later term.
+
 A `HIT-DUP` line is the dedup-p0 short form for a chain whose `p_0` was
 already reported verbose earlier in this run:
 
@@ -198,8 +201,10 @@ HIT-DUP seed=q_iter_v18_top10_s1 len=12 A=0x... p_0=0x1bf67f52a82539b77a5e641
 
 Same `p_0` arrives twice either because random Q-order resampled it, or
 (more commonly with primorial-quotient pools) because multiple V's frame
-the same chain. Disable with `--no-dedup-p0` if you want the full verbose
-emit every time.
+the same chain. A chain longer than the target can also be met at more
+than one of its terms; the single-D mode with GPU prove writes those
+repeats as `HIT-DUP len=... top_pass=... A=... seed=... p_0=0x...`.
+Disable with `--no-dedup-p0` if you want the full verbose emit every time.
 
 ## 7. Verify a chain found by the engine
 
