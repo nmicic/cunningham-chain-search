@@ -3,16 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # =============================================================================
-# CC18a Campaign Runner (originally for cc_gmp_v31_claude, now cc_gmp_v33_03)
+# CC18a campaign runner for the historical v33 CPU engine
 #
 # Strategy: Random-chunk sweep across bit sizes 89-99.
 # Each bit size runs for 15 minutes, then rotates.
-# Full cycle: 11 bit sizes × 15 min = ~2.75 hours, then repeats.
+# The cycle repeats after the last bit size.
 #
 # Hardware: AMD Ryzen 9 7950X3D + RTX 5090 (CPU-only for now)
 # =============================================================================
 
-CMD=./cc_v31_claude
+CMD=${CC_ENGINE:-./cc_gmp_v33_03}
 NAME=$(basename "$CMD")
 
 # --- Tunable parameters ---
@@ -38,7 +38,7 @@ trap "echo 'Caught signal, exiting...'; exit 0" INT TERM QUIT
 # --- Verify binary exists ---
 if [ ! -x "$CMD" ]; then
     echo "ERROR: $CMD not found or not executable"
-    echo "Build with: gcc -O3 -march=native -flto -o cc_v31_claude src/cpu/cc_gmp_v33_03.c -lgmp -lpthread -lm"
+    echo "Build with: gcc -O3 -march=native -flto -o cc_gmp_v33_03 src/cpu/cc_gmp_v33_03.c -lgmp -lpthread -lm"
     exit 1
 fi
 

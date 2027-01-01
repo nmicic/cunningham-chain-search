@@ -100,10 +100,8 @@ directory, and starts. Edit it to suit your hardware.
 > CC20 fixture covering them yet. Narrow to 107 unless you've added that
 > fixture.
 
-For the fastest hit-flow validation (chains in seconds, not hours), drop
-the band to `--bits-min 86 --bits-max 90`. You'll find CC10+ in a
-minute or two on most GPUs — useful to confirm the prove path is wired
-up correctly. Chains found there are not records, just sanity checks.
+To check that the verification path receives candidates, use
+`--bits-min 86 --bits-max 90`. Treat any CC10+ hits as validation examples.
 
 ### Exhaustive-mode (primorial-pool) preset
 
@@ -263,5 +261,5 @@ chains" pool-builder bug.
 | `wheel size N exceeds cap` | usually `--immune-prime` is too high for current `D` config. Try `--immune-prime 5` |
 | `gpu=` stuck at <30 % | CPU prove is starved — increase `--prove-threads` |
 | `prove/k1=` > 10× | CPU prove is the bottleneck — reduce `--prove-threads` (avoid oversubscription), or raise `--prove-queue-depth` |
-| 0 hits after 1 h at narrow bit band | check band density — `[90,107]` is sparse, expect tens of minutes per CC10+ hit; try `--bits-min 86 --bits-max 90` for fast hit-flow validation |
+| No hits in a narrow bit band | Check band density. Try `--bits-min 86 --bits-max 90` to validate the verification path. |
 | Self-test fails | DO NOT run. Filing an issue with the failing vector helps everyone |

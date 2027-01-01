@@ -131,48 +131,27 @@ child.on('exit', () => { clearTimeout(timer); process.stdout.write(out.split('\n
 }
 
 # ---------------------------------------------------------------------------
-# register — auto-generate Claude Code MCP settings
+# register — configure a client with an mcpServers settings object
 # ---------------------------------------------------------------------------
 cmd_register() {
-    # Find project root (where CLAUDE.md lives)
-    local project_root="$SCRIPT_DIR/../.."
-    project_root="$(cd "$project_root" && pwd)"
+    local project_root settings_file
+    project_root="$(cd "$SCRIPT_DIR/../.." && pwd)"
+    settings_file="${1:-$project_root/.mcp.json}"
+    mkdir -p "$(dirname "$settings_file")"
 
-    local settings_dir="$project_root/.claude"
-    local settings_file="$settings_dir/settings.json"
-
-    mkdir -p "$settings_dir"
-
-    local abs_server; abs_server="$(cd "$SCRIPT_DIR" && pwd)/cc_math_server.js"
-
-    if [[ -f "$settings_file" ]]; then
-        # Merge into existing settings using Node.js
-        node -e "
-const fs = require('fs');
-const s = JSON.parse(fs.readFileSync('$settings_file', 'utf8'));
-if (!s.mcpServers) s.mcpServers = {};
-s.mcpServers['cc-math'] = { command: 'node', args: ['$abs_server'] };
-fs.writeFileSync('$settings_file', JSON.stringify(s, null, 2) + '\n');
-console.log('Updated existing $settings_file');
-"
-    else
-        # Create new settings file
-        cat > "$settings_file" <<SETTINGS
-{
-  "mcpServers": {
-    "cc-math": {
-      "command": "node",
-      "args": ["$abs_server"]
-    }
-  }
+    node - "$settings_file" "$SERVER_JS" <<'JS'
+const fs = require('node:fs');
+const [file, server] = process.argv.slice(2);
+const settings = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+if (!object(settings) || ('mcpServers' in settings && !object(settings.mcpServers))) {
+  throw new Error('Expected a settings object with an optional mcpServers object');
 }
-SETTINGS
-        echo "Created $settings_file"
-    fi
-
-    ok "Registered cc-math MCP server"
-    echo "  Server: $abs_server"
-    echo "  Config: $settings_file"
+settings.mcpServers ??= {};
+settings.mcpServers['cc-math'] = { command: 'node', args: [server] };
+fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n', { mode: 0o600 });
+JS
+    ok "Registered cc-math in $settings_file"
 }
 
 # ---------------------------------------------------------------------------
@@ -233,7 +212,7 @@ case "${1:-}" in
     setup)      cmd_setup ;;
     doctor)     cmd_doctor ;;
     test)       cmd_test ;;
-    register)   cmd_register ;;
+    register)   cmd_register "${2:-}" ;;
     start-http) cmd_start_http ;;
     stop)       cmd_stop ;;
     *)
@@ -243,7 +222,7 @@ case "${1:-}" in
         echo "  setup      Install npm dependencies + verify prerequisites"
         echo "  doctor     Check environment (node, gp, lib, deps)"
         echo "  test       Smoke-test: spawn server, send MCP init, verify"
-        echo "  register   Auto-configure Claude Code settings.json"
+        echo "  register   Write project .mcp.json or the supplied client settings path"
         echo "  start-http Start HTTP mode on port ${PORT} (for remote/Docker)"
         echo "  stop       Stop HTTP-mode server"
         exit 1

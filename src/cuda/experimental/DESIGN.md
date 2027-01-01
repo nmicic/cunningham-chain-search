@@ -70,9 +70,8 @@ integer in the range can be enumerated in seconds), astronomical for the
 empirical exp-d shapes (random sampling is the only practical option).
 
 A single global `--q-order` flag forces a bad trade-off either way:
-random on the narrow variants produces birthday-style repeat samples
-within hours, while sequential on the wide ones never reaches the bits
-where chains live. `--q-band-mode exhaustive` resolves this by
+random sampling repeats positions in narrow ranges, while sequential
+traversal can spend too long in the lower part of a wide range. `--q-band-mode exhaustive` resolves this by
 classifying each variant individually at startup:
 
 - `bits(Q_max - Q_min + 1) ≤ --exhaustive-max-q-bits` ⇒ sequential walk
@@ -254,7 +253,7 @@ is immune in only 24.16 % of them. Verified against the snapshot via
 
 ## 8. Performance characteristics
 
-On two RTX 5090 test systems (10-core and 30-core CPUs, May 2026):
+RTX 5090 benchmarks with different host CPU configurations, May 2026
 
 | config | 10c CPU | 30c CPU | notes |
 |---|---|---|---|

@@ -55,15 +55,14 @@ Both are in the [4,248-entry pool](pools/known_fingerprints_exp_d.txt).
 --time 0                           # run forever
 ```
 
-Throughput on a single RTX 5090: ~140–160 G(Q,V)/s.
+RTX 5090 throughput: ~140–160 G(Q,V)/s.
 
 ### "I want exhaustive coverage of the high-V primorial slice"
 
 For pools that mix narrow- and wide-Q-range variants (e.g. a primorial-
 quotient pool spanning bits(V) ∈ [33, 85]), `--q-band-mode exhaustive`
 auto-picks per V: variants with `bit-width(Q_max - Q_min + 1) ≤ 40` walk
-every Q deterministically (no birthday collisions, completes in
-seconds-to-hours); the rest stay on random sampling.
+every Q deterministically without repeats. The rest use random sampling.
 
 ```bash
 --q-iter

@@ -13,3 +13,8 @@ node_modules/
 *.exe
 *.swp
 *.swo
+
+/.mcp.json
+/cc_gmp_v40
+/cc_cuda_v40
+/cc18.txt

@@ -1,12 +1,16 @@
 # Repository Map
 
+For v40, start with the [illustrated study guide](v40/README.md) and [interactive lessons](../visualizations/v40/README.md).
+
 ```
-CC18/
+cunningham-chain-search/
 ├── README.md                  Top-level overview
 ├── LICENSE
 │
 ├── src/
 │   ├── cuda/                  GPU filter engine (CUDA)
+│   │   ├── cc_cuda_v40.cu                 v40 sieve, Fermat filters and host checks
+│   │   ├── README_v40.md                  CUDA options, benchmarks and tuning
 │   │   ├── README.md                      Engine overview, fixes, build lines
 │   │   ├── cc18_filter_cuda_CpC_v13.cu    Production GPU sieve + prover (first kind)
 │   │   ├── cc18_filter_cuda_CpC_v13b.cu   Second-kind variant of v13
@@ -14,6 +18,10 @@ CC18/
 │   │   ├── cc18_filter_cuda_CpC_v15b.cu   Second-kind variant of v15
 │   │   └── experimental/                  v16 fingerprint-pool engine
 │   └── cpu/                   CPU search engine (C + GMP)
+│       ├── cc_gmp_v40.c       v40 CPU engine
+│       ├── README_v40.md      Options, algorithm and measurements
+│       ├── tests/v40/         Shared tests and independent reference
+│       ├── cc_gmp_v34_bit-vector_10.c  v34 bit-vector engine
 │       └── cc_gmp_v33_03.c   Production CPU sieve + prover (wide-mode, >127-bit)
 │
 ├── gp/                        GP/PARI library and MCP server
@@ -45,6 +53,8 @@ CC18/
 │       └── cc_dashboard_data.py        Dashboard data generator
 │
 ├── visualizations/            Interactive HTML tools (live at nmicic.github.io/cunningham-chain-search/visualizations/)
+│   ├── december-2026/         Campaign explorer and aggregate inputs
+│   ├── v40/                   Offline lessons on the math, CPU, CUDA and speed
 │   ├── chain-analyzer/        Single-chain analysis, breaker autopsy
 │   ├── 2adic-tree/            2-adic tree explorer + generator script
 │   ├── 3d-fold/               3D shell structure visualization
@@ -54,6 +64,7 @@ CC18/
 │   └── immunization-dashboard/  Residue immunity dashboard
 │
 ├── docs/
+│   ├── v40/                   Inside-v40.pdf, source chapters and CC10+ statistics
 │   ├── REPO_MAP.md            This file
 │   └── SEARCH_PIPELINE.md     How the GPU+CPU pipeline works
 │

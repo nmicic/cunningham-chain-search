@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Cunningham chains · December 2026</title>
+<style>
+:root {
+  --ink:#142f30; --muted:#4e6463; --line:#ccd5cf; --paper:#f9f8f2; --mint:#dcece3;
+  --a:#096957; --b:#ac492b; --bfill:#c86742; --sea:#8cd6b7; --gold:#ffbf84;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* {box-sizing:border-box}
+body {margin:0; color:var(--ink); background:var(--paper); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; font-variant-numeric:tabular-nums}
+button {border:0; border-radius:0; color:inherit; font:inherit; cursor:pointer; padding:0; background:none; font-variant-numeric:inherit}
+button:focus-visible, a:focus-visible {outline:3px solid #d78024; outline-offset:3px; z-index:2}
+a {color:inherit; text-underline-offset:3px}
+a:hover {text-decoration-thickness:2px}
+h1,h2,h3,p {margin:0}
+h1,h2 {font:normal clamp(27px,2.4vw,36px)/1.12 var(--serif); letter-spacing:-.03em}
+.wrap {width:min(1220px,91vw); margin:auto}
+header {color:#f8f7ed; background:#103436; border-bottom:3px solid #80bea5}
+nav,nav div,.kicker,.heading,.strip,.lead,.meta,.numbers,.key {display:flex; align-items:center}
+nav,.heading,.strip,.lead,.meta {justify-content:space-between}
+nav {min-height:60px; border-bottom:1px solid #3b5c5b; gap:20px}
+nav div {gap:24px}
+nav a {text-decoration:none; font-size:13px; color:#e7f2e9}
+nav a:hover {color:var(--gold)}
+.kicker,.tag,.eyebrow {font:600 11px/1.3 var(--mono); text-transform:uppercase; letter-spacing:.11em}
+.kicker {color:#b4dacb; gap:14px}
+.lead {gap:5%; padding:28px 0 32px}
+.heading-block {flex:1}
+h1 {font-size:clamp(35px,4.2vw,60px); margin:0 0 16px; line-height:1.04}
+.numbers {align-items:baseline; gap:12px; flex-wrap:wrap}
+.numbers b {font-weight:550; letter-spacing:-.04em; font-size:clamp(23px,2.35vw,32px); color:var(--sea)}
+.numbers span {font-size:15px; color:#f3f5e9}
+.period {font-size:14px; color:#bcd3ca; margin-top:5px}
+.figure {width:49%; max-width:620px}
+.meta {gap:15px; margin-bottom:13px; color:#d5e6de; font-size:13px}
+.meta .tag {color:var(--sea)}
+#graph {height:133px; position:relative; isolation:isolate; display:grid; grid-template-columns:repeat(11,1fr); margin-left:38px; margin-top:17px}
+.guide {pointer-events:none; position:absolute; width:100%; border-top:1px solid #335758; z-index:-1}
+.guide span {font:11px/1 var(--mono); position:absolute; right:calc(100% + 6px); transform:translateY(-55%); color:#c0d3cc}
+.stem {position:relative; height:108px; touch-action:manipulation; border-bottom:1px solid #628380}
+.stem i {position:absolute; bottom:0; left:calc(50% - 1px); width:2px; height:var(--height); background:#72b89e}
+.stem i::before {content:""; width:9px; height:9px; left:50%; top:0; position:absolute; transform:translate(-50%,-50%); background:var(--sea); border:2px solid #103436; border-radius:50%}
+.stem span {position:absolute; top:calc(100% + 8px); left:0; width:100%; font:13px/1 var(--mono); color:#ddede4}
+.stem:hover,.stem:focus-visible {background:#ffffff0b}
+.stem:is(:hover,:focus-visible,[aria-pressed=true]) i,.stem:is(:hover,:focus-visible,[aria-pressed=true]) i::before {background:var(--gold)}
+.stem:is(:hover,:focus-visible,[aria-pressed=true]) span {color:var(--gold); font-weight:bold}
+main {padding:36px 0 52px}
+#counts,#records,#notes {scroll-margin-top:16px}
+#counts {display:grid; grid-template-columns:1fr 1.04fr; gap:clamp(28px,4vw,64px)}
+section {min-width:0}
+.heading {gap:12px; flex-wrap:wrap}
+.eyebrow {color:var(--a); margin-bottom:9px}
+.segment {border:1px solid #bdcbc3; border-radius:6px; display:inline-flex; gap:2px; padding:3px}
+.segment button {padding:6px 12px; font-size:13px; line-height:18px; font-weight:550; color:var(--muted); border-radius:3px}
+.segment button:hover {background:#e8ede7}
+.segment button[aria-pressed=true] {background:var(--ink); color:#fff}
+p.explain,.note,footer {font-size:13px; color:var(--muted)}
+p.explain {margin:10px 0 17px}
+.key {gap:6px}
+.key::before, .kind::before {content:""; display:inline-block; height:9px; width:9px; background:var(--a); border-radius:50%}
+.key.second::before,.kind.second::before {background:var(--bfill); border-radius:1px}
+.cols {display:grid; align-items:center; grid-template-columns:.75fr 1.32fr .96fr 1.32fr 1.36fr; column-gap:10px; text-align:right; width:100%; padding:0 12px}
+.cols>:first-child {text-align:left}
+.cols .key {justify-content:end}
+.colhead {font-size:12px; color:var(--muted); font-weight:600; height:31px; border-bottom:1px solid #849d94}
+.item {font:14px/1.2 var(--mono); min-height:40px; border-bottom:1px solid var(--line); position:relative}
+.item:hover {background:#e9efe9}
+.item[aria-pressed=true] {background:var(--mint); box-shadow:inset 3px 0 var(--a)}
+.item strong {font-weight:650; letter-spacing:-.02em}
+.item .code {font-weight:650; color:var(--a)}
+.track,.split {display:flex; background:#e1e6df; height:9px; border-radius:2px; overflow:hidden}
+.track i,.split i {background:var(--a)}
+.track i+i,.split i+i {background:var(--bfill)}
+.split {gap:1px; background:var(--paper); height:8px}
+.note {margin-top:13px; line-height:1.5}
+#selected {color:var(--a)}
+.tabs {display:flex; justify-content:space-between; border-bottom:1px solid #849d94; gap:4px}
+.tabs button {color:var(--muted); font-size:13px; line-height:17px; padding:6px 3px; font-weight:550; border-bottom:3px solid transparent; margin-bottom:-1px}
+.tabs button[aria-pressed=true] {color:var(--a); border-bottom-color:var(--a)}
+.tabs button:hover {color:var(--ink); background:#edf0e9}
+.highlight {min-height:70px; display:flex; align-items:center; padding:12px 0; font-size:15px; line-height:1.4}
+.highlight b {color:var(--a)}
+.hist {display:grid; grid-template-columns:70px 1fr 90px 70px; align-items:center; gap:12px; min-height:35px; border-bottom:1px solid var(--line); font:13.5px/1.15 var(--mono)}
+.hist.factor {min-height:26px}
+.hist span:nth-last-child(-n+2) {text-align:right}
+.share {color:var(--muted)}
+.track {height:10px}
+#details {scroll-margin-top:16px}
+#kind [data-value="1"]::before,#kind [data-value="2"]::before {content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:var(--a)}
+#kind [data-value="2"]::before {background:var(--bfill); border-radius:1px}
+#kind [data-value="1"][aria-pressed=true]::before {background:var(--sea)}
+#kind [data-value="2"][aria-pressed=true]::before {background:var(--gold)}
+.length-link {display:none}
+#records,#notes {margin-top:44px; border-top:1px solid #75938a; padding-top:26px}
+#records .heading {align-items:baseline}
+#records .heading span {font-size:14px; color:var(--muted)}
+.rec-grid {display:grid; grid-template-columns:.85fr 1fr minmax(365px,3.8fr) .7fr .62fr 1fr 1.2fr 28px; width:100%; align-items:center; gap:12px; padding:0 12px; text-align:left}
+.rec-grid>:nth-child(n+4) {text-align:right}
+.rec-grid>.kind {font:500 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.kind::before {margin-right:8px}
+.record {min-height:45px; font:14px/1.35 var(--mono); border-bottom:1px solid var(--line)}
+.record:hover,.record[aria-expanded=true] {background:var(--mint)}
+.record .start {user-select:text; font-size:15px; overflow-wrap:anywhere}
+.record .symbol {font:20px/1 var(--mono); color:var(--a)}
+.term-list {margin:0; padding:18px 22px; background:#edf1eb; display:grid; gap:3px 26px; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(var(--half),auto); grid-auto-flow:column; list-style:none; font:13px/1.5 var(--mono); border-bottom:1px solid #849d94}
+.term-list li {display:flex; gap:12px; overflow-wrap:anywhere; min-width:0}
+.term-list span {flex-shrink:0; display:block; min-width:2ch; color:#5b7068; text-align:right}
+.term-list code {font:inherit; min-width:0}
+.term-list[hidden] {display:none}
+#notes {display:grid; grid-template-columns:1fr 1fr 1fr; gap:4%}
+#notes h3 {font-size:15px; font-weight:600; margin-bottom:7px}
+#notes p {font-size:14px; line-height:1.55; color:var(--muted)}
+footer {border-top:1px solid var(--line); margin-top:26px; padding-top:15px; display:flex; flex-wrap:wrap; gap:10px 24px}
+footer a {color:var(--a)}
+footer a:last-child {margin-left:auto}
+.mobile-label {display:none}
+@media (max-width:1120px) {
+  .wrap {width:94vw}
+  .cols {column-gap:8px; padding:0 8px}
+  .item {font-size:13px}
+  .cols.colhead .key {font-size:11.5px; gap:4px}
+  .segment button {padding:6px 8px}
+  .hist {grid-template-columns:64px 1fr 84px 65px; gap:7px}
+  .rec-grid {gap:8px}
+  .record .start {font-size:14px}
+  .record {font-size:13px}
+}
+@media (max-width:935px) {
+  #counts {grid-template-columns:1fr; gap:37px}
+  .wrap {width:min(680px,91vw)}
+  .lead {flex-direction:column; gap:26px; align-items:stretch}
+  .figure {width:100%; max-width:none}
+  .rec-grid {grid-template-columns:55px 85px 1fr 1fr 68px 24px; gap:8px; padding:11px 8px}
+  .rec-grid.colhead {display:none}
+  .record {font-size:13px}
+  .record .start {grid-area:2/1/3/-1; font-size:15px}
+  .rec-grid>.above {grid-area:3/1/4/-1; text-align:left; color:var(--muted); font:12px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+  .length-link {display:inline-block; color:var(--a); font-size:13px; margin-top:14px}
+  .record .kind {font-size:13px}
+  .mobile-label {display:inline}
+  .term-list {display:flex; flex-direction:column}
+  #notes {grid-template-columns:1fr; gap:20px}
+  h1 {font-size:46px; margin-bottom:9px}
+  nav div {gap:14px}
+  nav a {font-size:12px}
+  .kicker {letter-spacing:.06em; gap:8px}
+  .heading {min-height:36px}
+  .item {min-height:42px}
+  .hist {font-size:14px}
+}
+@media (max-width:620px) {
+  .wrap {width:calc(100% - 36px)}
+  nav {min-height:49px; gap:0}
+  .kicker {font-size:10px}
+  nav a:not([href="#records"]) {display:none}
+  .lead {padding:19px 0 24px; gap:22px}
+  .numbers {gap:3px 9px}
+  .numbers span,.period {font-size:13px}
+  .numbers b {font-size:22px}
+  .meta {font-size:12px; gap:4px}
+  .meta .tag {font-size:10px}
+  h1 {font-size:clamp(32px,8.5vw,43px)}
+  h2 {font-size:26px}
+  .cols {grid-template-columns:.8fr 1.35fr 1.35fr 1.37fr; gap:5px; padding:0 5px}
+  .cols>:nth-child(3) {display:none}
+  .cols .key {gap:4px}
+  .colhead {font-size:11.5px}
+  .item {font-size:clamp(11px,3.15vw,14px)}
+  main {padding-top:25px}
+  .segment button {font-size:12px; padding:6px 8px}
+  p.explain {margin:9px 0}
+  .hist {grid-template-columns:56px 1fr 76px 59px; font-size:12px; gap:6px}
+  .tabs button {font-size:12px; padding:9px 2px}
+  .highlight {font-size:14px; min-height:65px}
+  .rec-grid {grid-template-columns:41px 66px 1fr 1fr 52px 15px; gap:5px; padding:12px 2px}
+  .record,.record .kind {font-size:11px}
+  .record .start {font-size:clamp(12px,3.55vw,15px)}
+  .term-list {font-size:12px; padding:10px 6px}
+  .term-list li {gap:6px}
+  .kind::before {margin-right:5px}
+  .record .symbol {font-size:17px}
+  footer a:last-child {margin-left:0}
+}
+@media (max-width:370px) {
+  .wrap {width:calc(100% - 24px)}
+  .meta .tag,.kicker {letter-spacing:0}
+  .cols {gap:3px; padding:0 3px}
+  .cols .key::before {display:none}
+  .record .kind::before,#kind button[data-value]::before {display:none}
+  .rec-grid {grid-template-columns:36px 43px 1fr 1fr 45px 15px}
+  h2 {font-size:23px}
+  .segment button {padding-inline:6px}
+  .item {font-size:10.7px}
+}
+@media print {
+  header {background:white; color:var(--ink)}
+  nav,.figure,footer,.symbol {display:none}
+  .numbers b,.numbers span,.period {color:var(--ink)}
+  #counts {grid-template-columns:1fr 1fr}
+  .wrap {width:100%}
+  .cols {grid-template-columns:.8fr 1.35fr 1.35fr 1.37fr; padding:0 3px}
+  .cols>:nth-child(3) {display:none}
+  .item,.hist {font-size:10px; min-height:27px}
+  .hist {grid-template-columns:45px 1fr 62px 52px; gap:4px}
+  .segment button[aria-pressed=false],.tabs button[aria-pressed=false] {display:none}
+  #records {break-before:page}
+  body {print-color-adjust:exact; -webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="wrap">
+    <nav aria-label="On this page">
+      <span class="kicker">
+        <svg width="41" height="22" viewBox="0 0 41 22" fill="none" aria-hidden="true">
+          <path d="M3 11H32" stroke="#90c6b0" stroke-width="1.5"/>
+          <circle cx="3" cy="11" r="2.5" fill="#8cd6b7"/>
+          <circle cx="14" cy="11" r="4.3" fill="#8cd6b7"/>
+          <circle cx="31" cy="11" r="8" fill="#103436" stroke="#ffbf84" stroke-width="2"/>
+          <circle cx="31" cy="11" r="2.5" fill="#ffbf84"/>
+        </svg>
+        Prime search &nbsp;/&nbsp; Dec 2026
+      </span>
+      <div><a href="#counts">Lengths</a><a href="#records">Largest starts</a><a href="#notes">Method</a></div>
+    </nav>
+    <div class="lead">
+      <div class="heading-block">
+        <h1>Cunningham chains</h1>
+        <div class="numbers"><b id="total"></b><span>maximal chains of 10 or more primes</span></div>
+        <p class="period">22–30 December 2026 · Both kinds · CC10–20</p>
+      </div>
+      <div class="figure">
+        <div class="meta"><span class="tag">Exact length</span><span id="graph-label">Both kinds · log scale</span></div>
+        <div id="graph" role="group" aria-label="Choose an exact length. Combined counts on a logarithmic scale."></div>
+      </div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>Enable JavaScript to explore the embedded data or open the two CSV files below.</noscript>
+  <div id="counts">
+    <section aria-labelledby="by-length">
+      <p class="eyebrow">01 &nbsp; / &nbsp; Select a length</p>
+      <div class="heading">
+        <h2 id="by-length">Chain counts</h2>
+        <div class="segment" id="mode" role="group" aria-label="How to count lengths">
+          <button data-value="exact">Exact</button><button data-value="atleast">At least</button>
+        </div>
+      </div>
+      <p class="explain" id="mode-info"></p>
+      <div class="cols colhead" aria-hidden="true"><span>Length</span><span class="key">First kind</span><span>Split</span><span class="key second">Second kind</span><span>Total</span></div>
+      <div id="lengths" role="group" aria-label="Choose a length for the distribution"></div>
+      <p class="note">The starting prime counts as term 1. Each maximal chain contributes one start.</p>
+    </section>
+    <section id="details" aria-labelledby="selected">
+      <p class="eyebrow">02 &nbsp; / &nbsp; Explore the selection</p>
+      <div class="heading">
+        <h2 id="selected" tabindex="-1"></h2>
+        <div class="segment" id="kind" role="group" aria-label="Chain kind">
+          <button data-value="0">Both</button><button data-value="1">First</button><button data-value="2">Second</button>
+        </div>
+      </div>
+      <p id="subset" class="explain" aria-live="polite"></p>
+      <div class="tabs" id="view" role="group" aria-label="Choose a distribution">
+        <button data-value="bits">Start size</button>
+        <button data-value="days">UTC day</button>
+        <button data-value="factors">Divisors</button>
+        <button data-value="multiples">Mod 19</button>
+      </div>
+      <div id="detail-view">
+        <div class="highlight"><p id="highlight"></p></div>
+        <div id="bars"></div>
+        <p class="note" id="detail-note"></p>
+        <a class="length-link" href="#counts">↑ Select another length</a>
+      </div>
+    </section>
+  </div>
+  <section id="records" aria-labelledby="record-heading">
+    <p class="eyebrow">03 &nbsp; / &nbsp; CC16–20</p>
+    <div class="heading"><h2 id="record-heading">Largest starting primes</h2><span>43 starts exceeded their category’s previous high.</span></div>
+    <p class="explain">Each row shows the largest start for one exact length and kind. Select a row to read every term of that chain.</p>
+    <div class="rec-grid colhead" aria-hidden="true"><span>Length</span><span>Kind</span><span>Starting prime</span><span>Digits</span><span>Bits</span><span>Found (UTC)</span><span>Above prior</span><span></span></div>
+    <div id="record-list"></div>
+    <p class="note">“Above prior” counts all starts above the high listed before the campaign. Later terms of longer chains are excluded.</p>
+  </section>
+  <section id="notes" aria-label="Method">
+    <div><h3>Two recurrences</h3><p>From a starting prime <i>p</i>, the first kind follows 2<i>p</i> + 1 and the second follows 2<i>p</i> − 1. Apply the same rule to each new prime until the next term is composite.</p></div>
+    <div><h3>The shifted start</h3><p>Set <i>C</i> = <i>p</i> + 1 for the first kind or <i>p</i> − 1 for the second. Term <i>j</i> is <i>C</i> × 2<sup>j−1</sup> − 1 or <i>C</i> × 2<sup>j−1</sup> + 1 respectively. Any prime dividing <i>C</i> divides no term.</p></div>
+    <div><h3>Scope of the archive</h3><p>These are recorded December discoveries. Search ranges, depth and logging thresholds varied. The counts cannot establish chain density, relative search speed or completeness across a range.</p></div>
+  </section>
+  <footer>
+    <span>Source tables</span>
+    <a href="cc10-statistics.csv" download>Group statistics (CSV)</a>
+    <a href="CC-2026-12-records.csv" download>Largest starts (CSV)</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</main>
+<script id="snapshot" type="application/json">{"groups":[{"length":10,"kind":1,"n":13987476,"bits":[501445,1187735,1501189,4359770,4682130,182006,548438,20320,1004443],"days":[0,7275,17084,4580,2682,1060797,3952908,8044244,897906],"factors":[13987476,13987476,3497344,13987476,13967865,1552307,13333584,1165984,1395966,538217,773982,630937,480316],"multiples":[3405,3064,3885,3893,4277,9465,41052,584851]},{"length":10,"kind":2,"n":12855489,"bits":[507039,1924568,1528073,647929,1652213,1219196,4870751,248284,257436],"days":[0,7323,16952,2733,1282,1079952,3048658,4208631,4489958],"factors":[12855489,12855489,3212407,12855489,12837106,1428039,12479706,1070498,1230724,494478,695820,570919,442810],"multiples":[3107,2969,2909,3034,2990,7004,51436,302334]},{"length":11,"kind":1,"n":2713231,"bits":[105808,245282,297754,852506,906733,34334,104305,3320,163189],"days":[0,480,1100,405,687,223774,776105,1546422,164258],"factors":[2713231,2713231,676835,2713231,2712243,301180,2598402,226247,271336,104329,150535,122574,92787],"multiples":[0,234,382,399,543,1183,8331,103757]},{"length":11,"kind":2,"n":2499863,"bits":[107280,394719,304600,127154,319559,233549,925424,44993,42585],"days":[0,475,1120,167,341,228830,609689,808850,850391],"factors":[2499863,2499863,624809,2499863,2498919,277697,2429575,207539,240099,96295,135203,111731,86156],"multiples":[0,248,220,223,222,753,10042,58580]},{"length":12,"kind":1,"n":516683,"bits":[15796,50456,58281,164979,174299,6447,19548,500,26377],"days":[0,23,43,27,181,39922,151444,295351,29692],"factors":[516683,516683,129106,516683,516683,57546,499249,43228,52069,19722,28748,23416,17995],"multiples":[0,0,66,64,101,213,1732,15258]},{"length":12,"kind":2,"n":481673,"bits":[23152,80036,59880,24430,60613,44105,174548,8012,6897],"days":[0,29,43,4,102,48267,120084,153499,159645],"factors":[481673,481673,119923,481673,481673,53288,468203,40149,46289,18419,26520,21472,16428],"multiples":[0,0,10,15,13,93,1988,11351]},{"length":13,"kind":1,"n":99986,"bits":[4428,10303,11386,31913,32768,1189,3624,95,4280],"days":[229,505,275,10,42,8308,29533,55695,5389],"factors":[99986,99986,24971,99986,99986,11081,96062,8238,9867,3789,5592,4605,3445],"multiples":[0,0,0,217,174,204,523,2806]},{"length":13,"kind":2,"n":93256,"bits":[6048,16192,11807,4582,11540,8241,32329,1396,1121],"days":[233,495,333,15,20,9952,23817,29242,29149],"factors":[93256,93256,23142,93256,93256,10353,89623,7538,8808,3583,5030,4138,3164],"multiples":[0,0,0,198,167,187,593,2488]},{"length":14,"kind":1,"n":18768,"bits":[824,2073,2154,5996,6124,235,668,14,680],"days":[19,32,35,1,7,1770,5577,10349,978],"factors":[18768,18768,4747,18768,18768,2166,18169,1607,1912,700,1020,844,608],"multiples":[0,0,0,0,27,18,87,467]},{"length":14,"kind":2,"n":17775,"bits":[1146,3230,2391,858,2128,1565,5984,270,203],"days":[26,57,25,1,13,2018,4719,5477,5439],"factors":[17775,17775,4446,17775,17775,1982,17146,1497,1731,694,967,787,608],"multiples":[0,0,0,0,24,21,102,482]},{"length":15,"kind":1,"n":3550,"bits":[136,408,443,1130,1155,36,138,2,102],"days":[0,0,0,11,1,309,1077,1959,193],"factors":[3550,3550,903,3550,3550,382,3456,288,341,132,187,166,116],"multiples":[0,0,0,0,0,3,14,77]},{"length":15,"kind":2,"n":3226,"bits":[256,594,417,172,374,289,1036,51,37],"days":[2,4,3,16,2,412,857,956,974],"factors":[3226,3226,810,3226,3226,369,3080,294,335,119,169,140,119],"multiples":[0,0,0,0,0,1,31,114]},{"length":16,"kind":1,"n":723,"bits":[39,77,81,206,209,58,31,2,20],"days":[0,0,0,0,12,62,246,374,29],"factors":[723,723,181,723,723,81,694,65,71,24,32,39,26],"multiples":[0,0,0,0,0,0,10,19]},{"length":16,"kind":2,"n":875,"bits":[47,123,122,114,173,46,214,31,5],"days":[0,0,0,6,13,68,185,337,266],"factors":[875,875,227,875,875,100,845,73,77,37,65,34,33],"multiples":[0,0,0,0,0,0,9,21]},{"length":17,"kind":1,"n":119,"bits":[2,12,14,37,35,9,9,0,1],"days":[0,0,0,0,0,3,40,68,8],"factors":[119,119,28,119,119,12,118,13,9,5,6,5,3],"multiples":[0,0,0,0,0,0,0,1]},{"length":17,"kind":2,"n":151,"bits":[7,23,20,24,28,10,29,9,1],"days":[0,0,0,0,1,18,31,60,41],"factors":[151,151,35,151,151,23,147,15,21,9,8,4,5],"multiples":[0,0,0,0,0,0,0,4]},{"length":18,"kind":1,"n":34,"bits":[0,2,5,7,13,4,3,0,0],"days":[0,0,0,0,0,0,9,22,3],"factors":[34,34,7,34,34,6,34,3,2,4,1,0,1],"multiples":[0,0,0,0,0,0,0,0]},{"length":18,"kind":2,"n":31,"bits":[0,4,4,5,7,3,6,2,0],"days":[0,0,0,0,0,0,7,10,14],"factors":[31,31,8,31,31,4,31,2,3,1,2,1,0],"multiples":[0,0,0,0,0,0,0,0]},{"length":19,"kind":1,"n":2,"bits":[0,0,0,1,1,0,0,0,0],"days":[0,0,0,0,0,0,1,1,0],"factors":[2,2,0,2,2,0,2,1,0,1,0,0,0],"multiples":[0,0,0,0,0,0,0,0]},{"length":19,"kind":2,"n":1,"bits":[0,0,0,0,0,1,0,0,0],"days":[0,0,0,0,0,0,0,0,1],"factors":[1,1,0,1,1,0,1,0,0,0,0,0,0],"multiples":[0,0,0,0,0,0,0,0]},{"length":20,"kind":1,"n":2,"bits":[0,0,0,0,1,0,1,0,0],"days":[0,0,0,0,0,0,0,1,1],"factors":[2,2,0,2,2,0,2,1,0,0,0,0,0],"multiples":[0,0,0,0,0,0,0,0]},{"length":20,"kind":2,"n":1,"bits":[0,0,0,0,0,0,1,0,0],"days":[0,0,0,0,0,0,0,1,0],"factors":[1,1,1,1,1,0,1,0,1,0,0,0,0],"multiples":[0,0,0,0,0,0,0,0]}],"primes":[3,5,7,11,13,17,19,23,29,31,37,41,43],"records":[{"length":20,"kind":1,"p":"1199494373571461702091464249","day":30,"above":2},{"length":20,"kind":2,"p":"890744580686837011279003861","day":29,"above":1},{"length":19,"kind":1,"p":"274924283576963923653537929","day":29,"above":2},{"length":19,"kind":2,"p":"526209635892139185457764151","day":30,"above":1},{"length":18,"kind":1,"p":"1170894232307401338879576719","day":30,"above":11},{"length":18,"kind":2,"p":"2407871392117167756225749161","day":30,"above":7},{"length":17,"kind":1,"p":"147600082423396460626209886078919","day":30,"above":1},{"length":17,"kind":2,"p":"940026086042476512360699157741","day":30,"above":2},{"length":16,"kind":1,"p":"79859175116233173916645739743679","day":29,"above":15},{"length":16,"kind":2,"p":"313357574397904252427232646254209581","day":30,"above":1}]}</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const {groups, primes, records} = JSON.parse(byId('snapshot').textContent);
+const lengths = Array.from({length:11}, (_, i) => i + 10);
+const format = new Intl.NumberFormat('en-US');
+const fmt = value => format.format(value);
+const sum = (rows, get = row => row.n) => rows.reduce((total,row) => total + get(row),0);
+const total = sum(groups);
+const pct = (n,d) => {
+  if (!d) return '—';
+  if (!n) return '0%';
+  if (n === d) return '100%';
+  if (n*10000 < d) return '<0.01%';
+  if (n*10000 > 9999*d) return '>99.99%';
+  return (100*n/d).toFixed(2)+'%';
+};
+const kinds = ['Both kinds','First kind','Second kind'];
+const state = {mode:'atleast', length:10, kind:0, view:'bits'};
+const inRange = (g,l) => state.mode === 'atleast' ? g.length >= l : g.length === l;
+const label = l => 'CC'+l+(state.mode === 'atleast' ? '+' : '');
+const applyButton = (button, active) => button.setAttribute('aria-pressed',String(active));
+function chooseLength(value, exact = false) {
+  state.length = value;
+  if (exact) state.mode = 'exact';
+  render();
+  if (matchMedia('(max-width:935px)').matches) {
+    byId('selected').focus({preventScroll:true});
+    byId('details').scrollIntoView({block:'start'});
+  } else if (exact && byId('detail-view').getBoundingClientRect().bottom > innerHeight) {
+    byId('counts').scrollIntoView({block:'start'});
+  }
+}
+
+function overview() {
+  byId('total').textContent = fmt(total);
+  const plot = byId('graph');
+  for (const [exp,tick] of [[0,'1'],[2,'100'],[4,'10k'],[6,'1M'],[8,'100M']]) {
+    const grid = document.createElement('div');
+    grid.className = 'guide';
+    grid.style.top = (108 - exp*13.5)+'px';
+    grid.innerHTML = '<span>'+tick+'</span>';
+    grid.setAttribute('aria-hidden','true');
+    plot.append(grid);
+  }
+  for (const length of lengths) {
+    const count = sum(groups.filter(g => g.length === length));
+    const stem = document.createElement('button');
+    stem.className = 'stem';
+    stem.style.setProperty('--height',Math.log10(count)/8*100+'%');
+    stem.innerHTML = '<i></i><span>'+length+'</span>';
+    const description = 'CC'+length+' · '+fmt(count)+' chains';
+    stem.setAttribute('aria-label',description+' of this exact length');
+    const on = () => byId('graph-label').textContent = description;
+    const off = () => byId('graph-label').textContent = 'Both kinds · log scale';
+    stem.addEventListener('mouseenter',on);
+    stem.addEventListener('focus',on);
+    stem.addEventListener('blur',off);
+    stem.addEventListener('mouseleave',off);
+    stem.onclick = () => chooseLength(length,true);
+    plot.append(stem);
+    const button = document.createElement('button');
+    button.className = 'cols item';
+    button.onclick = () => chooseLength(length);
+    byId('lengths').append(button);
+  }
+}
+
+function table() {
+  byId('mode-info').textContent = state.mode === 'exact'
+    ? 'Each row counts chains of exactly the indicated length.'
+    : 'Each row includes all longer chains. The rows overlap.';
+  const graphButtons = byId('graph').querySelectorAll('button');
+  lengths.forEach((length,i) => {
+    const rows = groups.filter(g => inRange(g,length));
+    const first = sum(rows.filter(g => g.kind===1)), n = sum(rows);
+    const button = byId('lengths').children[i];
+    applyButton(graphButtons[i], state.mode==='exact' && state.length===length);
+    applyButton(button,state.length===length);
+    button.setAttribute('aria-label',label(length)+', first kind '+fmt(first)+', second kind '+fmt(n-first)+', total '+fmt(n));
+    button.innerHTML = '<span class="code">'+label(length)+'</span><span>'+fmt(first)+'</span>'+
+      '<span class="split" aria-hidden="true"><i style="flex:'+first+'"></i><i style="flex:'+(n-first)+'"></i></span>'+
+      '<span>'+fmt(n-first)+'</span><strong>'+fmt(n)+'</strong>';
+  });
+}
+
+function distribution() {
+  const rows = groups.filter(g => inRange(g,state.length) && (!state.kind || g.kind===state.kind));
+  const n = sum(rows), view = state.view;
+  const roll = (key,i) => sum(rows,g => g[key][i]);
+  const count = i => roll(view,i);
+  const scope = label(state.length);
+  byId('selected').textContent = scope;
+  byId('subset').textContent = fmt(n)+(n===1?' chain':' chains')+' · '+kinds[state.kind]+' · '+
+    (state.mode==='exact'?'Exactly ':'At least ')+state.length+' primes';
+  let labels, summary, note, denominator=n;
+  if (view==='bits') {
+    labels = ['<80','80–84','85–86','87','88','89','90','91–99','100+'];
+    const middle = [3,4,5,6].reduce((a,i)=>a+count(i),0);
+    summary = '<b>'+fmt(middle)+' of '+fmt(n)+' ('+pct(middle,n)+')</b> in the 87–90 bit range.';
+    note = 'Width in bits of the starting prime. Each bar shows a share of the selected chains.';
+  } else if (view==='days') {
+    labels = Array.from({length:9},(_,i)=>(i+22)+' Dec');
+    const peak = labels.reduce((best,d,i) => count(i)>count(best)?i:best,0);
+    summary = 'Highest daily count on <b>'+labels[peak]+' · '+fmt(count(peak))+' ('+pct(count(peak),n)+')</b>.';
+    note = 'Earliest UTC day per kind and start. Some CC10–15 dates are estimates. The search closed at 11:00 UTC on 30 December.';
+  } else if (view==='factors') {
+    labels = primes.map(q=>'q = '+q);
+    const immune = roll('factors',primes.indexOf(19));
+    summary = '19 divides the shifted start <i>C</i> for <b>'+fmt(immune)+' of '+fmt(n)+' ('+pct(immune,n)+')</b>.';
+    note = 'C = p + 1 for the first kind and p − 1 for the second. Each bar counts starts where q divides C. A start can appear in several rows.';
+  } else {
+    labels = Array.from({length:8},(_,i)=>'Term '+(i+11));
+    denominator = n-roll('factors',primes.indexOf(19));
+    summary = denominator
+      ? '<b>'+fmt(denominator)+' of '+fmt(n)+' ('+pct(denominator,n)+')</b> have a multiple of 19 by term 18.'
+      : '<b>19 divides every selected C.</b> No continuation contains a multiple of 19.';
+    note = denominator
+      ? 'Each row locates the first multiple of 19 beyond the prime chain. Shares use only starts with C not divisible by 19. The starting prime is term 1.'
+      : 'Powers of two visit every nonzero residue modulo 19 in 18 steps. A chain of 18 or more primes in this archive must have 19 dividing C.';
+  }
+  byId('highlight').innerHTML = summary;
+  byId('detail-note').textContent = note;
+  const first = rows.filter(g => g.kind===1);
+  const bars = byId('bars');
+  bars.replaceChildren();
+  if (!denominator) return;
+  labels.forEach((label,i)=>{
+    const value = count(i), a = sum(first,g=>g[view][i]), b = value-a;
+    const bar = document.createElement('div');
+    bar.className = 'hist'+(view==='factors'?' factor':'');
+    const key = document.createElement('span');
+    key.textContent = label;
+    const track = document.createElement('span');
+    track.className = 'track';
+    track.setAttribute('aria-hidden','true');
+    for (const v of [a,b]) {
+      const strip = document.createElement('i');
+      strip.style.width = 100*v/denominator+'%';
+      track.append(strip);
+    }
+    const number = document.createElement('span');
+    number.textContent = fmt(value);
+    const share = document.createElement('span');
+    share.className = 'share';
+    share.textContent = pct(value,denominator);
+    bar.title = 'First kind '+fmt(a)+' · Second kind '+fmt(b);
+    bar.append(key,track,number,share);
+    bars.append(bar);
+  });
+}
+
+function render() {
+  for (const id of ['kind','mode','view']) {
+    for (const button of byId(id).children) {
+      applyButton(button,button.dataset.value===String(state[id]));
+    }
+  }
+  table();
+  distribution();
+}
+
+function showRecords() {
+  for (const {length,kind,p,day,above} of records) {
+    const button = document.createElement('button');
+    const terms = document.createElement('ol');
+    terms.id = 'terms-'+length+'-'+kind;
+    terms.className = 'term-list';
+    terms.hidden = true;
+    terms.style.setProperty('--half',Math.ceil(length/2));
+    button.className = 'rec-grid record';
+    button.setAttribute('aria-controls',terms.id);
+    button.setAttribute('aria-label','CC'+length+', '+kinds[kind]+', starting prime '+p+
+      ', '+p.length+' digits, '+BigInt(p).toString(2).length+' bits, '+day+' December UTC, '+above+' above prior high');
+    button.setAttribute('aria-expanded','false');
+    button.innerHTML = '<strong>CC'+length+'</strong><span class="kind '+(kind===2?'second':'')+'">'+
+      (kind===1?'First':'Second')+'</span><span class="start">'+p+'</span>'+
+      '<span>'+p.length+'<span class="mobile-label"> digits</span></span><span>'+BigInt(p).toString(2).length+
+      '<span class="mobile-label"> bits</span></span><span>'+day+' Dec</span><span class="above"><span class="mobile-label">Above prior · </span>'+above+
+      '</span><span class="symbol" aria-hidden="true">+</span>';
+    button.onclick = () => {
+      if (!terms.childElementCount) {
+        let term = BigInt(p);
+        for (let j=1; j<=length; j++) {
+          const li = document.createElement('li');
+          li.innerHTML = '<span aria-hidden="true">'+j+'</span><code>'+term+'</code>';
+          terms.append(li);
+          term = 2n*term+(kind===1?1n:-1n);
+        }
+      }
+      terms.hidden = !terms.hidden;
+      button.setAttribute('aria-expanded',String(!terms.hidden));
+      button.querySelector('.symbol').textContent = terms.hidden?'+':'−';
+    };
+    byId('record-list').append(button,terms);
+  }
+}
+
+for (const id of ['kind','mode','view']) {
+  for (const button of byId(id).children) {
+    button.onclick = () => {
+      state[id] = id==='kind'?Number(button.dataset.value):button.dataset.value;
+      render();
+    };
+  }
+}
+overview();
+render();
+showRecords();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="596" viewBox="0 0 1040 596" role="img" aria-labelledby="title description">
+  <title id="title">Two v40 pipelines for the same work units</title>
+  <desc id="description">Build the lattice on the host. A CPU worker uses 64-bit masks and a strong base-2 check. CUDA uses 32-bit masks, a Fermat filter and a chain filter, then returns compact coordinates to the host. Both finish with strong base-2 screening, GMP probable-prime checks, duplicate suppression and output.</desc>
+  <style>
+    text{font-family:Arial,Helvetica,sans-serif;fill:#123a38;font-size:19px}
+    .key{font-size:15px;letter-spacing:1.6px;font-weight:bold}
+    .head{font-size:23px;font-weight:bold}
+    .host{fill:#e2f4e9;stroke:#81b49f}
+    .device{fill:#e6effc;stroke:#84aace}
+    .wire{fill:none;stroke-width:2;stroke:#486f67;marker-end:url(#arrow)}
+    .inv{fill:white}
+    .muted{fill:#caeadc}
+    .small{font-size:17px}
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L7 4L0 8Z" fill="#486f67"/></marker>
+    <g id="bits">
+      <rect width="14" height="14" rx="2" fill="#10765c"/>
+      <rect x="18" width="14" height="14" rx="2" fill="#b4c8c0"/>
+      <rect x="36" width="14" height="14" rx="2" fill="#10765c"/>
+      <rect x="54" width="14" height="14" rx="2" fill="#b4c8c0"/>
+    </g>
+  </defs>
+  <rect width="1040" height="596" rx="16" fill="#f6f7f3"/>
+  <rect x="24" y="23" width="992" height="86" rx="12" fill="#123a38"/>
+  <text class="key muted" x="48" y="55">SHARED HOST SETUP</text>
+  <text x="48" y="86" class="head inv">Range + depth</text>
+  <text class="inv" x="302" y="84">Allowed residues</text>
+  <text class="inv" x="565" y="84">CRT lines</text>
+  <text class="inv" x="792" y="84">Group × segment</text>
+  <path d="M238 77h41m-10 -7 10 7 -10 7 M500 77h41m-10 -7 10 7 -10 7 M728 77h41m-10 -7 10 7 -10 7" fill="none" stroke="#92d7b8" stroke-width="2"/>
+  <path d="M520 109v25H257v25" class="wire"/>
+  <path d="M520 109v25H779v25" class="wire"/>
+  <rect class="host" x="24" y="161" width="469" height="116" rx="11"/>
+  <text class="key" x="46" y="192">CPU  /  WORKER THREAD</text>
+  <text class="head" x="46" y="225">Apply 64-bit masks</text>
+  <text class="small" x="46" y="256">List nonempty words and extract their set bits.</text>
+  <use href="#bits" x="390" y="181"/>
+  <rect x="547" y="161" width="469" height="116" rx="11" class="device"/>
+  <text class="key" x="569" y="192">CUDA  /  GPU WARP</text>
+  <text class="head" x="569" y="225">Apply 32-bit masks</text>
+  <text class="small" x="569" y="256">Pack live words and emit survivor coordinates.</text>
+  <use href="#bits" x="910" y="181"/>
+  <path d="M257 277v38" class="wire"/>
+  <path d="M779 277v38" class="wire"/>
+  <rect x="24" y="317" width="469" height="100" rx="11" class="host"/>
+  <text class="head" x="46" y="355">Rebuild each survivor</text>
+  <text class="small" x="46" y="389">Compute the integer only when its bit survives.</text>
+  <rect x="547" y="317" width="469" height="100" rx="11" class="device"/>
+  <text class="head" x="569" y="355">Filter numbers and links</text>
+  <text class="small" x="569" y="389">Fermat passes → possible chains → host rebuild</text>
+  <path d="M257 417v27H520v28" class="wire"/>
+  <path d="M779 417v27H520" fill="none" stroke="#486f67" stroke-width="2"/>
+  <rect x="24" y="475" width="992" height="97" rx="12" fill="#123a38"/>
+  <text class="key muted" x="48" y="508">HOST CONFIRMATION AND OUTPUT</text>
+  <text class="inv" x="48" y="545">Strong base-2 test  →  walk both ways  →  GMP checks  →  suppress duplicate reports in a sweep</text>
+</svg>

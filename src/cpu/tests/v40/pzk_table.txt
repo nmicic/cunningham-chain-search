@@ -1,0 +1,41 @@
+# Public Cunningham chains from https://www.pzktupel.de/CC/cc.php (Dec 2026).
+# One line per chain: CC<length><a|b> 0x<root>. Kind a = first kind (p, 2p+1, ...),
+# kind b = second kind (p, 2p-1, ...). The site lists chains by their first
+# member c-1 (first kind) or c+1 (second kind).
+# Two entries of the site are the second term of a longer listed chain and are
+# kept out of this list (their chain's root is here):
+#   smallest CC19b 0x58c0199c5e4137ebb8011 = 2*0x2c600cce2f209bf5dc009-1 (CC20b)
+#   largest  CC16a 0x28459f2edf954522ad506ff9403 = 2*0x1422cf976fcaa29156a837fca01+1 (CC17a)
+#
+# Smallest known chains, first kind
+CC10a 0x61312e2c3
+CC11a 0x9ad7a8179f
+CC12a 0x8125ff6f9d
+CC13a 0xe88ae6e6165ed
+CC14a 0x152f26163eebff9
+CC15a 0x4e98d74abc3dc4c2b
+CC16a 0x2bef074fd9ac1cae87
+CC17a 0x959c603768458440ef
+CC18a 0xa45e53a882f3a378033d
+CC19a 0x16e82c5346f0394e0fecc5
+CC20a 0x3ed2f894798b49c07ec07b
+# Smallest known chains, second kind
+CC10b 0x2fda7328f1
+CC11b 0x1436e2a2b53
+CC12b 0xc53b20d97d3d
+CC13b 0x2b1792c6c0437
+CC14b 0x17e3b89090708ef
+CC15b 0xf60d6301395b6d
+CC16b 0x2c73582f2ae6c995
+CC17b 0x1b4e0c9e341ffbd4c71
+CC18b 0xa3c4e37031193f15cbd9
+CC20b 0x2c600cce2f209bf5dc009
+# Largest known chains (up to 60 digits)
+CC15a 0x86bd789a9dbc21b0f8a2322f728708fc7ffff
+CC15b 0x18f32454cee835b9e5be1815d24967e11d405
+CC16b 0x1ef5013c3b50d56b7ba849a483df6d
+CC17a 0x1422cf976fcaa29156a837fca01
+CC17b 0x297ff00e1388c6fce6c8c881
+CC18a 0xb149165114f43bf4f72249
+CC18b 0x22070f67a082f2bf91eb3a1
+CC19b 0x4219a47fa96c0c94034fa5

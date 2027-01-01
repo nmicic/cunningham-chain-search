@@ -256,7 +256,7 @@ Since every grid position is equally likely:
 **D) Don't use primorial filtering** (confirmed by immunization data)
 - Safe-residue sieve covers 13.2% of candidates
 - Primorial 7# covers only 0.001%
-- The search already uses safe-residue sieve (v31_claude)
+- The search already uses safe-residue sieve (v31)
 
 ---
 

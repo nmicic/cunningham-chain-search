@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="594" viewBox="0 0 650 594" role="img" aria-labelledby="heading detail">
+<title id="heading">First recorded day in UTC</title><desc id="detail">Stacked columns show daily counts by kind. The table gives exact counts by length group and UTC day.</desc>
+<style>text{font-family:Arial,sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect x="0" y="0" width="650" height="594" rx="0" fill="#fff"/>
+<text x="7" y="17" text-anchor="start" font-size="13" fill="#006556" font-weight="700">A    FIRST RECORDED DAY</text>
+<text x="643" y="17" text-anchor="end" font-size="12.5" fill="#42635F" font-weight="400">December 2026   /   Both kinds</text>
+<path d="M5 26L645 26" stroke="#BDD6CE" stroke-width="1"/>
+<text x="8" y="51" text-anchor="start" font-size="13" fill="#42635F" font-weight="400">Millions of starts</text>
+<rect x="400" y="40" width="12" height="12" rx="2" fill="#006556"/>
+<text x="419" y="51" text-anchor="start" font-size="13" fill="#006556" font-weight="700">First kind</text>
+<rect x="513" y="40" width="12" height="12" rx="2" fill="#A3471B"/>
+<text x="532" y="51" text-anchor="start" font-size="13" fill="#A3471B" font-weight="700">Second kind</text>
+<text x="42" y="252" text-anchor="end" font-size="13" fill="#42635F" font-weight="400">0</text>
+<path d="M52 248L643 248" stroke="#BDD6CE" stroke-width="1"/>
+<text x="42" y="208" text-anchor="end" font-size="13" fill="#42635F" font-weight="400">4</text>
+<path d="M52 204L643 204" stroke="#BDD6CE" stroke-width="1"/>
+<text x="42" y="164" text-anchor="end" font-size="13" fill="#42635F" font-weight="400">8</text>
+<path d="M52 160L643 160" stroke="#BDD6CE" stroke-width="1"/>
+<text x="42" y="120" text-anchor="end" font-size="13" fill="#42635F" font-weight="400">12</text>
+<path d="M52 116L643 116" stroke="#BDD6CE" stroke-width="1"/>
+<text x="42" y="76" text-anchor="end" font-size="13" fill="#42635F" font-weight="400">16</text>
+<path d="M52 72L643 72" stroke="#BDD6CE" stroke-width="1"/>
+<rect x="64" y="247.997" width="40" height="0.002728" rx="0" fill="#006556"/>
+<rect x="64" y="247.994" width="40" height="0.002871" rx="0" fill="#A3471B"/>
+<text x="84" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">22</text>
+<text x="84" y="238" text-anchor="middle" font-size="12.4" fill="#42635F" font-weight="400">509</text>
+<rect x="130" y="247.909" width="40" height="0.091465" rx="0" fill="#006556"/>
+<rect x="130" y="247.816" width="40" height="0.092213" rx="0" fill="#A3471B"/>
+<text x="150" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">23</text>
+<text x="150" y="238" text-anchor="middle" font-size="12.4" fill="#42635F" font-weight="400">16,698</text>
+<rect x="196" y="247.796" width="40" height="0.203907" rx="0" fill="#006556"/>
+<rect x="196" y="247.593" width="40" height="0.203236" rx="0" fill="#A3471B"/>
+<text x="216" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">24</text>
+<text x="216" y="238" text-anchor="middle" font-size="12.4" fill="#42635F" font-weight="400">37,013</text>
+<rect x="262" y="247.945" width="40" height="0.055374" rx="0" fill="#006556"/>
+<rect x="262" y="247.912" width="40" height="0.032362" rx="0" fill="#A3471B"/>
+<text x="282" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">25</text>
+<text x="282" y="238" text-anchor="middle" font-size="12.4" fill="#42635F" font-weight="400">7,976</text>
+<rect x="328" y="247.96" width="40" height="0.039732" rx="0" fill="#006556"/>
+<rect x="328" y="247.941" width="40" height="0.019514" rx="0" fill="#A3471B"/>
+<text x="348" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">26</text>
+<text x="348" y="238" text-anchor="middle" font-size="12.4" fill="#42635F" font-weight="400">5,386</text>
+<rect x="394" y="233.316" width="40" height="14.6844" rx="0" fill="#006556"/>
+<rect x="394" y="218.251" width="40" height="15.0647" rx="0" fill="#A3471B"/>
+<text x="414" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">27</text>
+<rect x="460" y="193.914" width="40" height="54.0863" rx="0" fill="#006556"/>
+<rect x="460" y="152.025" width="40" height="41.8885" rx="0" fill="#A3471B"/>
+<text x="480" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">28</text>
+<rect x="526" y="138.501" width="40" height="109.499" rx="0" fill="#006556"/>
+<rect x="526" y="81.223" width="40" height="57.2777" rx="0" fill="#A3471B"/>
+<text x="546" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">29</text>
+<rect x="592" y="235.917" width="40" height="12.083" rx="0" fill="#006556"/>
+<rect x="592" y="175.022" width="40" height="60.8947" rx="0" fill="#A3471B"/>
+<text x="612" y="269" text-anchor="middle" font-size="13" fill="#142F31" font-weight="700">30</text>
+<text x="7" y="306" text-anchor="start" font-size="13" fill="#006556" font-weight="700">B    LENGTH GROUPS</text>
+<text x="643" y="306" text-anchor="end" font-size="12.5" fill="#42635F" font-weight="400">Earliest observation per kind and starting prime</text>
+<path d="M5 315L645 315" stroke="#BDD6CE" stroke-width="1"/>
+<text x="11" y="341" text-anchor="start" font-size="13" fill="#42635F" font-weight="700">UTC</text>
+<text x="182" y="341" text-anchor="end" font-size="13" fill="#42635F" font-weight="700">CC10–11</text>
+<text x="320" y="341" text-anchor="end" font-size="13" fill="#42635F" font-weight="700">CC12–15</text>
+<text x="463" y="341" text-anchor="end" font-size="13" fill="#42635F" font-weight="700">CC16–20</text>
+<text x="638" y="341" text-anchor="end" font-size="13" fill="#42635F" font-weight="700">All lengths</text>
+<rect x="5" y="350" width="640" height="23.5" rx="0" fill="#f0f6f3"/>
+<text x="11" y="367" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">22 Dec</text>
+<text x="182" y="367" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">0</text>
+<text x="320" y="367" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">509</text>
+<text x="463" y="367" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">0</text>
+<text x="638" y="367" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">509</text>
+<text x="11" y="390.5" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">23 Dec</text>
+<text x="182" y="390.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">15,553</text>
+<text x="320" y="390.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">1,145</text>
+<text x="463" y="390.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">0</text>
+<text x="638" y="390.5" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">16,698</text>
+<rect x="5" y="397" width="640" height="23.5" rx="0" fill="#f0f6f3"/>
+<text x="11" y="414" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">24 Dec</text>
+<text x="182" y="414" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">36,256</text>
+<text x="320" y="414" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">757</text>
+<text x="463" y="414" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">0</text>
+<text x="638" y="414" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">37,013</text>
+<text x="11" y="437.5" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">25 Dec</text>
+<text x="182" y="437.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">7,885</text>
+<text x="320" y="437.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">85</text>
+<text x="463" y="437.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">6</text>
+<text x="638" y="437.5" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">7,976</text>
+<rect x="5" y="444" width="640" height="23.5" rx="0" fill="#f0f6f3"/>
+<text x="11" y="461" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">26 Dec</text>
+<text x="182" y="461" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">4,992</text>
+<text x="320" y="461" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">368</text>
+<text x="463" y="461" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">26</text>
+<text x="638" y="461" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">5,386</text>
+<text x="11" y="484.5" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">27 Dec</text>
+<text x="182" y="484.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">2,593,353</text>
+<text x="320" y="484.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">110,958</text>
+<text x="463" y="484.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">151</text>
+<text x="638" y="484.5" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">2,704,462</text>
+<rect x="5" y="491" width="640" height="23.5" rx="0" fill="#f0f6f3"/>
+<text x="11" y="508" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">28 Dec</text>
+<text x="182" y="508" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">8,387,360</text>
+<text x="320" y="508" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">337,108</text>
+<text x="463" y="508" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">519</text>
+<text x="638" y="508" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">8,724,987</text>
+<rect x="5" y="514.5" width="640" height="23.5" rx="0" fill="#dbede6"/>
+<text x="11" y="531.5" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">29 Dec</text>
+<text x="182" y="531.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">14,608,147</text>
+<text x="320" y="531.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">552,528</text>
+<text x="463" y="531.5" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">874</text>
+<text x="638" y="531.5" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">15,161,549</text>
+<rect x="5" y="538" width="640" height="23.5" rx="0" fill="#f0f6f3"/>
+<text x="11" y="555" text-anchor="start" font-size="14" fill="#142F31" font-weight="400">30 Dec</text>
+<text x="182" y="555" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">6,402,513</text>
+<text x="320" y="555" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">231,459</text>
+<text x="463" y="555" text-anchor="end" font-size="14.6" fill="#142F31" font-weight="400">363</text>
+<text x="638" y="555" text-anchor="end" font-size="14.6" fill="#006556" font-weight="700">6,634,335</text>
+<text x="7" y="585" text-anchor="start" font-size="13" fill="#42635F" font-weight="400">The search closed at 11:00 UTC on 30 December. The last bar covers part of a day.</text>
+</svg>

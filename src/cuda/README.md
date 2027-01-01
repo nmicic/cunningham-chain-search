@@ -1,11 +1,16 @@
 # `src/cuda/` — CUDA search engines
 
-Four production engines and one experimental branch live here. They
-share the high-level idea — a GPU sieve feeds candidates into a CPU
-Miller-Rabin prove path — but differ in what gets sieved and how the
-hot kernel is structured.
+[CUDA v40](README_v40.md) supports both kinds of Cunningham chain. The
+[engine](cc_cuda_v40.cu) runs the sieve and base-2 Fermat filters on the GPU
+and checks candidates with GMP on the host. Use `--sequential` for a
+checkpointed sweep or the default hunt mode for random sampling.
 
-## The variants
+In a [measured 88-bit sweep](README_v40.md#measured) over 2^66 integers at
+depth 18, v40 took 5.00 s and v15 took 500.98 s on an RTX 5090. Both found
+the same CC18a. See the [benchmark method](../../docs/v40/performance.md)
+for this window and its limits.
+
+## Earlier engines
 
 ### `cc18_filter_cuda_CpC_v13.cu` — campaign engine, first-kind
 Reference engine for the first-kind search. The [19 March dataset](https://github.com/nmicic/cunningham-chain-data/releases/tag/v2026-03-19-snapshot)
@@ -99,7 +104,7 @@ The sieve depth sets the speed: a deeper line sieve rejects more
 candidates in the first stage, so each batch finishes sooner. Bit size
 and prove order hardly matter: at depth 19 and 20, runs at 89, 98 and
 107 bits, with forward or reverse proving, gave the same rates. The v15
-figures below are from one RTX 5090 with nothing else running, CPU
+figures below are from an isolated RTX 5090 benchmark with CPU
 proving on 16 threads (`--prove-threads 16`), batch 524288 (131072 at
 69 bits) and 16 blocks per SM, with the target equal to the depth.
 Rates are billion candidates per second, each the mean of two to four
@@ -179,6 +184,10 @@ Each engine ships with a recommended `-arch` line and external deps
 (`libgmp`, `pthread`). Quick reference for Blackwell / RTX 5090:
 
 ```bash
+# v40 (both kinds, Blackwell)
+nvcc -O3 -arch=sm_120 -std=c++17 -Xcompiler -O3,-march=native \
+     src/cuda/cc_cuda_v40.cu -o cc_cuda_v40 -lgmp -lpthread
+
 # v13 (Ada / sm_89 — adjust for Blackwell)
 nvcc -O3 -arch=sm_89 src/cuda/cc18_filter_cuda_CpC_v13.cu \
      -o cc18_filter -lgmp -lpthread

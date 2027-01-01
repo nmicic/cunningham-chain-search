@@ -163,9 +163,9 @@
  *   # Sequential prefix run (top 3 bits = 101):
  *   ./v15 --target 18 --bits 89 --prefix 0b101 --prefix-mode sequential
  *
- *   # Multi-GPU sharding (4 GPUs, this is GPU 2):
- *   ./v15 --target 18 --bits 89 --prefix 0b101 --prefix-lanes 4 \
- *         --prefix-lane-id 2 --gpu 2
+ *   # Prefix sharding with a distinct lane ID for each process:
+ *   ./v15 --target 18 --bits 89 --prefix 0b101 --prefix-lanes "$LANES" \
+ *         --prefix-lane-id "$LANE" --gpu "$DEVICE"
  *
  * All v8/v9 features retained: line-sieve fix, non-root backward walk,
  *   input validation, drain safety, 20-witness MR, prefix search, etc.

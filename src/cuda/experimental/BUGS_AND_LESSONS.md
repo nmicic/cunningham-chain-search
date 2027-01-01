@@ -1,16 +1,12 @@
 # Bugs and lessons — postmortems from development
 
-Selected debugging stories worth reading if you're building or modifying
-a CC search engine in this style. Each bug here was found empirically
-and cost us hours; documenting them is the most useful thing we can pay
-forward.
+These cases show how to diagnose gaps in search coverage and check the
+fixes against known chains.
 
 ## 1. The pool 7-pin bug — 76 % of CC10+ structures silently rejected
 
-**Symptom.** v16 was at ~140 G(Q,V)/s but found 0 hits in 4+ hours at
-the [90, 127] bit band. v15 on the same hardware found chains within
-minutes. We assumed it was sparsity at high bits, but the discrepancy
-was structural, not statistical.
+**Symptom.** v16 found no hits in the 90–127 bit band where v15 had
+found chains. Replaying known starts exposed a gap in the search pool.
 
 **Root cause.** `scripts/build_known_fingerprints_exp.py` had a
 `PINNED_SIEVE_PRIMES = (2, 3, 5, 7)` constant. The script
@@ -51,10 +47,9 @@ powerful but introduces a new failure mode: pool construction.
 
 ## 2. The `depth > target` trap — silent CC10..(target−1) filter
 
-**Symptom.** Switched from `target=10 depth=10` (validation config that
-produced 75 hits/hr) to `target=16 depth=20 [90,127]` (production CC16
-config). Throughput was great at 140 G(Q,V)/s, but 0 hits emerged in
-4 hours.
+**Symptom.** The validation run with `target=10 depth=10` reported chains.
+After switching to `target=16 depth=20` in the 90–127 bit band, the engine
+continued processing candidates but stopped reporting hits.
 
 **Root cause.** The GPU forbid-mask sieve encodes "no small prime
 divides any of `p_0..p_{depth−1}`". With `depth=20` and `target=16`:

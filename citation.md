@@ -1,5 +1,11 @@
 # How to cite this work
 
+## v40 and the December campaign
+
+For v40, cite Nenad Mićić, *Cunningham chain search*, CPU and CUDA v40, [source repository](https://github.com/nmicic/cunningham-chain-search). Record the commit identifier, engine and search parameters. The [source checksums](docs/v40/SHA256SUMS) identify the two files used by [Inside v40](docs/v40/Inside-v40.pdf). The v1.0.0 archive predates v40.
+
+For December results, cite Nenad Mićić, *Cunningham chains of primes, March and December 2026*, dataset version `2026-12-30-archive.1`, [data repository](https://github.com/nmicic/cunningham-chain-data). State whether the analysis uses maximal starts or also counts suffixes. The March DOI below identifies only the March edition.
+
 ## Search software
 
 Use this citation for the [v1.0.0 search engines](https://github.com/nmicic/cunningham-chain-search/tree/v1.0.0), analysis tools, [visualizations](https://nmicic.github.io/cunningham-chain-search/visualizations/) and [CC18 verifier](tools/verify_cc18.py).

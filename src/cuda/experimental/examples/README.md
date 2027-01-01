@@ -43,7 +43,7 @@ These scripts target **CC21-scale searches** with conservative bit safety:
 
 - `--target 21 --depth 21`
 - `--bits-min 90 --bits-max 107` → chain top `p_20 ≤ 2^127` (tight u128 edge, validated at startup)
-- `--q-order random` → two GPUs on the same pool diverge structurally
+- `--q-order random` → randomize the traversal order across runs of the same pool
 - `--immune-prime 5` → keep `D_V` variants that exclude 7 (76 % of CC10+ shapes)
 - `--sieve-max 503`, `--prove-queue-depth 16`, `--streams 4` → empirical optima
 

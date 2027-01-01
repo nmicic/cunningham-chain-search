@@ -1,6 +1,6 @@
 # cc-math MCP Server — Setup Guide
 
-GP/PARI math engine exposed as an MCP server for Claude Code.
+The cc-math server connects an MCP client to PARI/GP.
 Provides Cunningham Chain analysis, search, safe prime generation, and raw GP access.
 
 ## Prerequisites
@@ -22,14 +22,14 @@ cd gp/mcp
 # 2. Install dependencies
 ./mcp.sh setup
 
-# 3. Register with Claude Code
+# 3. Register the project server
 ./mcp.sh register
 
 # 4. Verify it works
 ./mcp.sh test
 ```
 
-After `register`, restart Claude Code — the cc-math tools will appear automatically.
+The register command adds cc-math to `.mcp.json` in the project root. For a client that reads a different JSON file with an `mcpServers` object, pass its path to `./mcp.sh register`. Restart the client to load the settings.
 
 ## Manual Setup (if mcp.sh doesn't suit your needs)
 
@@ -38,7 +38,7 @@ cd gp/mcp
 npm install --production
 ```
 
-Add to `.claude/settings.json` (use absolute paths):
+Use absolute paths in the client settings file.
 
 ```json
 {
@@ -67,7 +67,7 @@ curl -s http://localhost:3000/health
 docker compose down
 ```
 
-### Configure Claude Code for remote HTTP
+### Configure an HTTP client
 
 ```json
 {
@@ -129,11 +129,11 @@ MCP_HTTP=1 node cc_math_server.js
 
 On ARM hosts (Apple Silicon), the `pari-gp` Debian package should work. If not, build with `--platform linux/amd64`.
 
-### Claude Code doesn't see the tools
+### The client cannot find the tools
 
-1. Verify settings: `cat .claude/settings.json`
+1. Check the project’s `.mcp.json` or the settings file passed to `register`.
 2. Paths must be absolute (not `~/...`)
-3. Restart Claude Code after changing settings
+3. Restart the client after changing settings
 4. Test manually: `./mcp.sh test`
 
 ## Available Tools

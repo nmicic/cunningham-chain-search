@@ -52,16 +52,26 @@ def verify(root):
     if result.returncode or result.stderr.strip():
         raise ValueError(f"gp exited {result.returncode} {result.stderr.strip()}")
     if result.stdout.splitlines() != ["0"] + ["1"] * 18 + ["0"]:
-        raise ValueError(f"unexpected isprime results for root {root}: {result.stdout!r}")
+        raise ValueError(
+            f"unexpected isprime results for root {root}: {result.stdout!r}"
+        )
     print(f"CC18 {root} OK (18 primes, composite boundaries {terms[0]} and {p})")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("snapshot", type=Path, help="original .csv.gz snapshot")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "snapshot", nargs="?", type=Path, help="original .csv.gz snapshot"
+    )
+    source.add_argument(
+        "--roots-only",
+        action="store_true",
+        help="prove the two known starts without checking archive membership",
+    )
     args = parser.parse_args()
     try:
-        for root in read_roots(args.snapshot):
+        for root in ROOTS if args.roots_only else read_roots(args.snapshot):
             verify(root)
     except (OSError, ValueError, csv.Error, subprocess.TimeoutExpired) as error:
         sys.exit(f"Verification failed: {error}")

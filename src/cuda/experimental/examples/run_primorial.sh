@@ -17,9 +17,8 @@
 #
 # This script runs in `--q-band-mode exhaustive`: at startup the engine
 # classifies each V by the bit-width of its Q-range. Variants whose range
-# fits in ≤ 40 bits get sequential deterministic coverage (exhausts in
-# seconds–hours, no birthday collisions); the rest stay on random
-# sampling. Banner reports the split, e.g.
+# fits in ≤ 40 bits use sequential coverage without repeats. Wider ranges
+# use random sampling. The banner reports the split, e.g.
 #   q-band-mode: exhaustive  threshold=2^40 Q-range  (sequential V's=1250  random V's=1750)
 # `--dedup-p0` (default on) collapses repeat-p_0 emits (from random
 # resampling **and** multi-V framings of the same chain) to HIT-DUP

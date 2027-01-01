@@ -1,0 +1,4 @@
+*.pdf binary
+src/cpu/cc_gmp_v40.c text eol=lf
+src/cuda/cc_cuda_v40.cu text eol=lf
+src/cpu/tests/v40/*.sh text eol=lf

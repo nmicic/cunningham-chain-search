@@ -3396,7 +3396,7 @@ static void usage(const char *argv0) {
         "                         when (Q_max - Q_min) bit-width <=\n"
         "                         --exhaustive-max-q-bits, random otherwise.\n"
         "                         Useful for high-V primorial pools whose A-range\n"
-        "                         can be exhausted in seconds-to-hours; smaller-V\n"
+        "                         fits the sequential scan threshold. Smaller-V\n"
         "                         variants in the same pool stay on random. The\n"
         "                         global --q-order is informational only in this\n"
         "                         mode.\n"
@@ -5655,7 +5655,7 @@ int main(int argc, char **argv) {
         while (!g_stop) {
             /* Rotation tick. Cheap (one gettimeofday + compare) when off
              * or between rotations; ~ms GMP cost on transitions (every 30s
-             * by default — negligible vs ~5h hit cadence). */
+             * by default). */
             if (rotate_step > 0) {
                 struct timeval t_now_rot;
                 gettimeofday(&t_now_rot, NULL);

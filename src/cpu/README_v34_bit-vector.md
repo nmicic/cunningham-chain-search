@@ -1,5 +1,12 @@
 # cc_gmp_v34_bit-vector_10: CPU Cunningham Chain Search (Bit-Vector L2)
 
+> **Coverage warning for the archived v34 engine.** A sweep can skip the
+> upper end of a range and still print `SEARCH COMPLETE`. In particular, it
+> misses `0xb149165114f43bf4f72249` in the 4,096-, 4- and 2-integer prefix
+> windows in [compare_ref.sh](tests/v40/compare_ref.sh). Both the independent
+> reference and [v40](README_v40.md) find the CC18a in all three. Use a fresh
+> v40 sweep when complete interval coverage matters.
+
 Experimental CPU search engine for long first-kind Cunningham chains.
 Built on `cc_gmp_v33_03.c` with John Armitage's bit-vector L2 filter and a
 small set of additional optimizations. Intended use is high-bit CPU searches
@@ -95,10 +102,10 @@ The primary benchmark summary is included in the header of
   innermost.
 - **`--deep-sieve N`** (off by default) sieves line-sieve survivors with the
   primes 865..N at the same chain positions, so far fewer candidates reach the
-  primality tests. Every root in the searched range whose chain has more than
-  line-depth terms is still found. Shorter chains, and chains whose root lies
-  below the range and that were found through a later term, can be lost, as
-  with the line sieve itself.
+  primality tests. For candidates reached by the legacy range iterator, the
+  extra sieve preserves chains longer than the line depth. Shorter chains
+  and chains found through a later term can be lost. The range limitation
+  above also applies when the extra sieve is disabled.
 
 Same range, 16 threads, wall time:
 
@@ -111,7 +118,7 @@ Same range, 16 threads, wall time:
 Before and now run the same number of primality tests and find the same
 chains.
 
-Checks of the fixed build: `--test` passes (19 of 19). A 52-bit, target-11
+Historical checks of the archived build — `--test` passes (19 of 19). A 52-bit, target-11
 sweep gives the same 90 chains as before, including all 77 roots of a
 brute-force reference. All 266 known roots in the root test are found with
 the correct length (also with `--deep-sieve 3000`).

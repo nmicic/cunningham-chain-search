@@ -23,7 +23,7 @@ Usage:
   # Generate from a range (find CC roots ourselves):
   python3 cc_fingerprint.py --scan --bits 89 --min-chain 8 --count 50
 
-Author: Nenad Micic / Claude
+Author: Nenad Mićić
 Date: February 2026
 """
 

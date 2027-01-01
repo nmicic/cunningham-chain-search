@@ -2224,7 +2224,7 @@ cc_grid_neighbors(p, {radius=5}, {kind=1}) =
 /* ────────────────────────────────────────────────────────────────────────────
  * Layer 7: Mini Search Engine
  *
- * GP/PARI reimplementation of the core algorithm from cc_gmp_v31_claude.c (historical CPU reference).
+ * GP/PARI reimplementation of the core algorithm from the v31 CPU engine.
  * NOT meant for production speed — this is for interactive exploration,
  * brainstorming on a phone/iSH, and verifying algorithm understanding.
  *
@@ -2582,7 +2582,7 @@ cc_qsearch(bits, target, {kind=1}, {max_cand=50000}) =
 /* ────────────────────────────────────────────────────────────────────────────
  * Layer 8: Constructive Search Engine
  *
- * GP/PARI reimplementation of cc18_construct_v34__codex_v2.c.
+ * GP/PARI reimplementation of the v34 CC18 constructor.
  * Complementary to Layer 7's CRT-based approach.
  *
  * Construction: p = S * R - 1,  where S = primorial(N).

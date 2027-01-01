@@ -1,6 +1,21 @@
 # Search Pipeline
 
-## Overview
+## Start here for v40
+
+The [v40 study guide](v40/README.md) follows the CPU and CUDA engines from a four-number example to an 88-bit search. The [interactive lessons](../visualizations/v40/README.md) show how the search shrinks, which bits survive, and where the measured speedup comes from.
+
+Both v40 engines build the same kind of residue lattice, then sieve positions on lines. The CPU uses 64-bit masks and sparse lists. CUDA assigns 4,096 positions to a warp and keeps two Fermat filters on the GPU. The host checks possible chains in both paths.
+
+| Question | v40 chapter |
+|---|---|
+| Why can we skip most numbers? | [Residues and coverage](v40/math.md) |
+| What does a CPU worker do? | [Words, arithmetic and checkpoints](v40/cpu.md) |
+| How are threads, memory and transfers organized? | [CUDA kernels and host work](v40/cuda.md) |
+| How do we measure an improvement? | [Counters and reproducible comparisons](v40/performance.md) |
+
+## Historical overview · v13 campaign pipeline
+
+The rest of this page describes the campaign generation and its variants. Its command-line options, counters and timings belong to those earlier engines.
 
 The published search engine is a staged heterogeneous pipeline:
 
@@ -74,7 +89,7 @@ This is how the same engine is used for:
 
 - full-range sequential sweeps
 - prefix-constrained experiments
-- multi-GPU non-overlapping lane scans
+- parallel scans of nonoverlapping lanes
 
 Sequential prefix mode stops after one complete sweep of its assigned prefix range. Random mode keeps sampling until a time limit or manual stop.
 

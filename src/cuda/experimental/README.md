@@ -56,7 +56,7 @@ tail -F run/*/hit.log
 | **Default bit band** | `p_0 ∈ [2^89, 2^107 − 1]` (90–107 bit roots) — keeps the target-21 chain top `< 2^127`, inside `u128` |
 | **Default depth** | 21 (filters small-prime composites at chain positions 0..20) |
 | **Pool size** | 4,248 fingerprints (96.78 % coverage of historical CC10+); plus a primorial-quotient pool (3,000 V's) for exhaustive-mode runs |
-| **Hardware** | One CUDA GPU (RTX 5090 reference); 8+ CPU cores for prove |
+| **Hardware** | CUDA support (RTX 5090 reference), 8+ CPU cores for verification |
 | **License** | Apache-2.0 |
 
 ## Files in this folder
