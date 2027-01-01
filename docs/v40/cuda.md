@@ -1,4 +1,4 @@
-[Guide](README.md) · [Mathematics](math.md) · [CPU](cpu.md) · [Interactive lesson](../../visualizations/v40/index.html#cuda)
+[Guide](README.md) · [Mathematics](math.md) · [CPU](cpu.md) · [Interactive lesson](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#cuda)
 
 # How CUDA v40 turns a bit into a Cunningham chain record
 

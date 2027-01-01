@@ -4,9 +4,9 @@
 
 This guide follows the [CPU](../../src/cpu/cc_gmp_v40.c) and [CUDA](../../src/cuda/cc_cuda_v40.cu) sources in this edition. It separates the guarantees of the mathematics from the behavior of a particular implementation and the speed measured on particular hardware. The [campaign pipeline](../SEARCH_PIPELINE.md) describes the earlier engines used for the published searches.
 
-**[Open the interactive lessons](../../visualizations/v40/index.html)** · [Local instructions](../../visualizations/v40/README.md) · [Measured results and methods](performance.md) · [CC10+ statistics](statistics.md) · [PDF](Inside-v40.pdf) · [Engine checksums](SHA256SUMS)
+**[Open the interactive lessons](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/)** · [Local instructions](../../visualizations/v40/README.md) · [Measured results and methods](performance.md) · [CC10+ statistics](statistics.md) · [PDF](https://nmicic.github.io/cunningham-chain-search/docs/v40/Inside-v40.pdf) · [Engine checksums](SHA256SUMS)
 
-If you are browsing the source on GitHub, open `visualizations/v40/index.html` from a local checkout. The seven lessons run offline with no build, dependencies or GPU. The Markdown chapters below can be read independently.
+For offline use, open `visualizations/v40/index.html` from a local checkout. The seven lessons run offline with no build, dependencies or GPU. The Markdown chapters below can be read independently.
 
 ![Both engines combine allowed residues into lattice lines and sieve their bits. CUDA also filters possible chains on the GPU. The host checks and reports results on both paths.](pipeline.svg)
 
@@ -14,12 +14,12 @@ If you are browsing the source on GitHub, open `visualizations/v40/index.html` f
 
 | If your question is… | Start here | Try this in the interactive lessons |
 |---|---|---|
-| How does a search skip numbers without missing a chain? | [Mathematics, from the recurrence to a coverage proof](math.md) | [Residue lattice](../../visualizations/v40/index.html#lattice) · Set depth 4 and prime 5. Why does only one starting remainder work? |
-| How can one instruction eliminate many candidates? | [CPU words, sparse lists and native arithmetic](cpu.md) | [CPU bit masks](../../visualizations/v40/index.html#cpu) · Inspect bits 0, 1 and 2. Increase depth to 6 and the last prime to 59. |
-| How do I write a fast first CUDA kernel? | [CUDA mapping, memory, compaction and asynchronous work](cuda.md) | [CUDA warp](../../visualizations/v40/index.html#cuda) · Locate lane 23, then step from 48 stamps to the final pass. |
-| How do we trust a result? | [Survival and reporting](math.md#6-what-survives-and-what-gets-reported) and [independent checks](performance.md#4-reproduce-the-comparison) | [Chain checks](../../visualizations/v40/index.html#checks) · Compare 341 and 2,047, then start a walk at 179. |
-| Why does a busy GPU still need host threads? | [Two streams and a driver](cuda.md#8-keep-the-gpu-fed-without-losing-work) and [CPU ordering](cpu.md#6-threads-ordering-and-crash-recovery) | [Scheduling](../../visualizations/v40/index.html#schedule) · Finish the missing unit 1 and watch the checkpoint jump. |
-| What did v40 improve, and how should I benchmark it? | [Measurements, limits and experiments](performance.md) | [Speedup](../../visualizations/v40/index.html#speed) · Change the window, then hold width fixed as the integers grow. |
+| How does a search skip numbers without missing a chain? | [Mathematics, from the recurrence to a coverage proof](math.md) | [Residue lattice](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#lattice) · Set depth 4 and prime 5. Why does only one starting remainder work? |
+| How can one instruction eliminate many candidates? | [CPU words, sparse lists and native arithmetic](cpu.md) | [CPU bit masks](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#cpu) · Inspect bits 0, 1 and 2. Increase depth to 6 and the last prime to 59. |
+| How do I write a fast first CUDA kernel? | [CUDA mapping, memory, compaction and asynchronous work](cuda.md) | [CUDA warp](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#cuda) · Locate lane 23, then step from 48 stamps to the final pass. |
+| How do we trust a result? | [Survival and reporting](math.md#6-what-survives-and-what-gets-reported) and [independent checks](performance.md#4-reproduce-the-comparison) | [Chain checks](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#checks) · Compare 341 and 2,047, then start a walk at 179. |
+| Why does a busy GPU still need host threads? | [Two streams and a driver](cuda.md#8-keep-the-gpu-fed-without-losing-work) and [CPU ordering](cpu.md#6-threads-ordering-and-crash-recovery) | [Scheduling](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#schedule) · Finish the missing unit 1 and watch the checkpoint jump. |
+| What did v40 improve, and how should I benchmark it? | [Measurements, limits and experiments](performance.md) | [Speedup](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#speed) · Change the window, then hold width fixed as the integers grow. |
 
 ## A first search on paper
 

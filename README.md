@@ -1,6 +1,6 @@
 # Cunningham chain search
 
-[CPU v40](src/cpu/cc_gmp_v40.c) · [CUDA v40](src/cuda/cc_cuda_v40.cu) · [Inside v40 (PDF)](docs/v40/Inside-v40.pdf) · [December explorer](visualizations/december-2026/index.html) · [Full data](https://github.com/nmicic/cunningham-chain-data) · [Cite](citation.md)
+[CPU v40](src/cpu/cc_gmp_v40.c) · [CUDA v40](src/cuda/cc_cuda_v40.cu) · [Inside v40 (PDF)](https://nmicic.github.io/cunningham-chain-search/docs/v40/Inside-v40.pdf) · [December explorer](https://nmicic.github.io/cunningham-chain-search/visualizations/december-2026/) · [Full data](https://github.com/nmicic/cunningham-chain-data) · [Cite](citation.md)
 
 I used the original CUDA search in this repository to find two first-kind CC18s in March 2026. In December I used **the CPU and CUDA versions of v40** to search both kinds. The December campaign recorded **33,292,915 maximal chains** of length 10 or more, including 1,939 of length 16 or more, three CC19s and three CC20s.
 
@@ -59,7 +59,7 @@ The campaign closed at 11:00 UTC on 30 December. It counted each pair of kind an
 
 CC10–11 passed Baillie–PSW probable-prime checks. PARI/GP proved the terms of CC12–20 prime. The archive records checks on both ends. The separate [data repository](https://github.com/nmicic/cunningham-chain-data) contains the full December files and the original March snapshot. The March snapshot includes some starts inside longer chains.
 
-[Explore by kind and length](visualizations/december-2026/README.md) · [Eight figures and methods](docs/v40/statistics.md) · [Aggregate CSV](docs/v40/cc10-statistics.csv)
+[Explore by kind and length](https://nmicic.github.io/cunningham-chain-search/visualizations/december-2026/) · [Eight figures and methods](docs/v40/statistics.md) · [Aggregate CSV](docs/v40/cc10-statistics.csv)
 
 ## Build and test v40
 
@@ -91,7 +91,7 @@ The expected record is `CC18a 0xb149165114f43bf4f72249`. A sweep visits every el
 | CUDA kernels, device limits and tuning | [CUDA manual](src/cuda/README_v40.md) |
 | Compare complete sweeps with brute force | [Test suite](src/cpu/tests/v40/run_tests.sh) · [Reference](src/cpu/tests/v40/cc_ref.c) |
 | Follow a candidate through both engines | [Guide](docs/v40/README.md) · [Offline lessons](visualizations/v40/README.md) |
-| Check the source files against the book | [SHA-256](docs/v40/SHA256SUMS) · [Source index](docs/v40/Inside-v40.pdf) |
+| Check the source files against the book | [SHA-256](docs/v40/SHA256SUMS) · [Source index](https://nmicic.github.io/cunningham-chain-search/docs/v40/Inside-v40.pdf#page=82) |
 
 Run `bash src/cpu/tests/v40/run_tests.sh` for CPU or `ENGINE=cuda bash src/cpu/tests/v40/run_tests.sh` for CUDA. For new sweeps use v40. The historical CPU v33 and v34 programs can miss a start at the upper end of a narrow prefix.
 
@@ -171,7 +171,7 @@ See [`docs/SEARCH_PIPELINE.md`](docs/SEARCH_PIPELINE.md) for details.
 
 ## Interactive Visualizations
 
-Standalone HTML/JS tools that shaped the search design. The new [December explorer](visualizations/december-2026/index.html) and [v40 lessons](visualizations/v40/index.html) work offline in a checkout.
+The [December explorer](https://nmicic.github.io/cunningham-chain-search/visualizations/december-2026/) and [v40 lessons](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/) also run offline. See the [local instructions](visualizations/README.md).
 
 - [Cunningham Chain Mesh](https://nmicic.github.io/cunningham-chain-search/visualizations/chain-mesh/) — 2-adic square-perimeter map with CC1/CC2 edges
 - [2-Adic Tree Explorer](https://nmicic.github.io/cunningham-chain-search/visualizations/2adic-tree/) — inspectable tree with local chain structure

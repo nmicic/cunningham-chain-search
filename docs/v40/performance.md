@@ -1,4 +1,4 @@
-[Guide](README.md) · [Mathematics](math.md) · [CPU](cpu.md) · [CUDA](cuda.md) · [Interactive comparison](../../visualizations/v40/index.html#speed)
+[Guide](README.md) · [Mathematics](math.md) · [CPU](cpu.md) · [CUDA](cuda.md) · [Interactive comparison](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#speed)
 
 # Accounting for the speed of v40
 
@@ -62,7 +62,7 @@ v40    Lattice 41#    2076624 groups × 26 lines
        Chains reported: 1
 ```
 
-The [warp replay](../../visualizations/v40/index.html#cuda) independently computes the bit pattern for one chunk containing the root. Take $Q=140464$. Subtract 121,280 for segment 1 and $4\times4096$ for chunk 4. Local bit 2,800 is bit 16 of word 87. The stamping map $87=23+32\cdot2$ puts it in lane 23, register 2.
+The [warp replay](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#cuda) independently computes the bit pattern for one chunk containing the root. Take $Q=140464$. Subtract 121,280 for segment 1 and $4\times4096$ for chunk 4. Local bit 2,800 is bit 16 of word 87. The stamping map $87=23+32\cdot2$ puts it in lane 23, register 2.
 
 | Last prime included | Bits left | Nonempty 32-bit words | Interpretation |
 |---:|---:|---:|---|
@@ -113,7 +113,7 @@ Let $R_\ell$ be the number of allowed lines modulo $M$. A rate of $v$ positions/
 
 The [size measurements](../../src/cuda/README_v40.md#measured) use first-kind hunts. At depth 12, 89-bit and 256-bit positions/s differ by about a factor of five across those settings. Larger windows can afford a larger lattice. That changes the equivalence factor. A controlled comparison holds the width at $2^{80}$ and uses the same `53#` lattice. The 89-, 160- and 256-bit GPU rates were 461, 391 and 279 billion positions/s respectively. The decline from 89 to 256 bits is **39%**. The GPU still substantially outperformed the CPU.
 
-For one uniformly sampled band of $U$ units and $k$ independent draws with replacement, the expected fraction of distinct units seen is $1-(1-1/U)^k$. At $k=U$ this approaches 63.2%. A different seed changes the sample. It cannot certify disjoint coverage. See the [interactive coverage model](../../visualizations/v40/index.html#schedule).
+For one uniformly sampled band of $U$ units and $k$ independent draws with replacement, the expected fraction of distinct units seen is $1-(1-1/U)^k$. At $k=U$ this approaches 63.2%. A different seed changes the sample. It cannot certify disjoint coverage. See the [interactive coverage model](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#schedule).
 
 **Partitioning work between CPU and CUDA.** For complete coverage, assign nonoverlapping binary prefixes with a common bit width. Give each sweep its own output file and checkpoint. CPU v40 can take additional prefixes. If CPU workers are slower, assign smaller intervals to them. Lengthening the binary prefix shrinks each interval and can change the selected lattice. Measure each job shape. Reserve host threads for the CUDA driver and the analysts that check candidates. Tune the allocation for the processor and workload.
 

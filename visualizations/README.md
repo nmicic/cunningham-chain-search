@@ -4,11 +4,11 @@ Standalone HTML/JS tools. No build step or server needed — open locally or use
 
 ## December 2026
 
-[Open the campaign explorer](december-2026/index.html) to select a length and kind, compare widths and discovery dates, and inspect the largest starts. [Offline instructions](december-2026/README.md) · [Tables and methods](../docs/v40/statistics.md)
+[Open the campaign explorer](https://nmicic.github.io/cunningham-chain-search/visualizations/december-2026/) to select a length and kind, compare widths and discovery dates, and inspect the largest starts. [Offline instructions](december-2026/README.md) · [Tables and methods](../docs/v40/statistics.md)
 
 ## Inside v40
 
-Open [v40/index.html](v40/index.html) from a checkout for seven interactive lessons. Trace a candidate through residue tests, CPU masks, CUDA warp compaction and host checks. Then experiment with scheduling and compare CPU and GPU benchmarks. [Instructions and checks](v40/README.md) · [Study guide](../docs/v40/README.md)
+Open the [seven interactive lessons](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/) or run [v40/index.html](v40/index.html) locally. Trace a candidate through residue tests, CPU masks, CUDA warp compaction and host checks. Then experiment with scheduling and compare CPU and GPU benchmarks. [Instructions and checks](v40/README.md) · [Study guide](../docs/v40/README.md)
 
 ## Live Demos (GitHub Pages)
 

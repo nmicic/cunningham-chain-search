@@ -1,4 +1,4 @@
-[Guide](README.md) · [Mathematics](math.md) · [CUDA](cuda.md) · [Interactive lesson](../../visualizations/v40/index.html#cpu)
+[Guide](README.md) · [Mathematics](math.md) · [CUDA](cuda.md) · [Interactive lesson](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#cpu)
 
 # How CPU v40 follows one bit to a Cunningham chain
 

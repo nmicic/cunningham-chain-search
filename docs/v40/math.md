@@ -1,4 +1,4 @@
-[Guide](README.md) · [CPU](cpu.md) · [CUDA](cuda.md) · [Interactive lesson](../../visualizations/v40/index.html#lattice)
+[Guide](README.md) · [CPU](cpu.md) · [CUDA](cuda.md) · [Interactive lesson](https://nmicic.github.io/cunningham-chain-search/visualizations/v40/#lattice)
 
 # The mathematics of a v40 search
 

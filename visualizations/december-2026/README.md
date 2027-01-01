@@ -1,6 +1,6 @@
 # Cunningham chains in December 2026
 
-Open [index.html](index.html) directly in a modern browser. It contains the data for every chart and works offline. Keep the two CSV files beside it for the download links.
+[Open the campaign explorer](https://nmicic.github.io/cunningham-chain-search/visualizations/december-2026/) or open [index.html](index.html) locally. It contains the data for every chart and works offline. Keep the two CSV files beside it for the download links.
 
 Select **Exact** or **At least** and choose a chain length. Clicking a point in the logarithmic chart selects an exact length. Filter by kind, then compare starting widths, first recorded UTC days, divisors of the shifted start, or the first multiple of 19. Select a largest start to expand the entire chain. All ten starting primes are stored as decimal strings and the browser computes their terms with `BigInt`.
 
