@@ -198,6 +198,8 @@ See [`gp/HOWTO_cc_lib_v10.md`](gp/HOWTO_cc_lib_v10.md) for usage.
 - [CC16 history](https://www.pzktupel.de/CC/HCC16.php)
 - [CC17 history](https://www.pzktupel.de/CC/HCC17.php)
 - [CC18 history](https://www.pzktupel.de/CC/HCC18.php)
+- [CC19 history](https://www.pzktupel.de/CC/HCC19.php)
+- [CC20 history](https://www.pzktupel.de/CC/HCC20.php)
 
 ## Author
 
