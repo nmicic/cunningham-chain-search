@@ -1,5 +1,7 @@
 # Cunningham chain search
 
+**Zenodo** · v1.1.0 · [DOI 10.5281/zenodo.25879227](https://doi.org/10.5281/zenodo.25879227) · [All versions](https://doi.org/10.5281/zenodo.25173019)
+
 [CPU v40](src/cpu/cc_gmp_v40.c) · [CUDA v40](src/cuda/cc_cuda_v40.cu) · [Inside v40 (PDF)](https://nmicic.github.io/cunningham-chain-search/docs/v40/Inside-v40.pdf) · [December explorer](https://nmicic.github.io/cunningham-chain-search/visualizations/december-2026/) · [Full data](https://github.com/nmicic/cunningham-chain-data) · [Cite](citation.md)
 
 I used the original CUDA search in this repository to find two first-kind CC18s in March 2026. In December I used **the CPU and CUDA versions of v40** to search both kinds. The December campaign recorded **33,292,915 maximal chains** of length 10 or more, including 1,939 of length 16 or more, three CC19s and three CC20s.

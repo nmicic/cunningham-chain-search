@@ -2,9 +2,9 @@
 
 ## v40 and the December campaign
 
-For v40, cite Nenad Mićić, *Cunningham chain search*, CPU and CUDA v40, [source repository](https://github.com/nmicic/cunningham-chain-search). Record the commit identifier, engine and search parameters. The [source checksums](docs/v40/SHA256SUMS) identify the two files used by [Inside v40](https://nmicic.github.io/cunningham-chain-search/docs/v40/Inside-v40.pdf). The v1.0.0 archive predates v40.
+For v40, cite Nenad Mićić, *Cunningham chain search*, CPU and CUDA v40, release v1.1.0, [DOI 10.5281/zenodo.25879227](https://doi.org/10.5281/zenodo.25879227) · [source repository](https://github.com/nmicic/cunningham-chain-search). Record the commit identifier, engine and search parameters. The [source checksums](docs/v40/SHA256SUMS) identify the two files used by [Inside v40](https://nmicic.github.io/cunningham-chain-search/docs/v40/Inside-v40.pdf). The v1.0.0 archive predates v40.
 
-For December results, cite Nenad Mićić, *Cunningham chains of primes, March and December 2026*, dataset version `2026-12-30-archive.1`, [data repository](https://github.com/nmicic/cunningham-chain-data). State whether the analysis uses maximal starts or also counts suffixes. The March DOI below identifies only the March edition.
+For December results, cite Nenad Mićić, *Cunningham chains of primes, March and December 2026*, dataset version `2026-12-30-archive.1`, [DOI 10.5281/zenodo.25879208](https://doi.org/10.5281/zenodo.25879208) · [data repository](https://github.com/nmicic/cunningham-chain-data). State whether the analysis uses maximal starts or also counts suffixes. The March DOI below identifies only the March edition.
 
 ## Search software
 
