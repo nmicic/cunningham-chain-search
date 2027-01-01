@@ -1,6 +1,7 @@
 cff-version: 1.2.0
 message: "Cite the commit used for a v40 experiment. Cite the separate cunningham-chain-data archive for the roots."
 type: software
+version: "1.1.0"
 title: "Cunningham chain search (cunningham-chain-search)"
 repository-code: "https://github.com/nmicic/cunningham-chain-search"
 authors:
